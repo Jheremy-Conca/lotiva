@@ -3,6 +3,7 @@ export {
   CODIGO_ROL_ADMINISTRADOR,
   ETIQUETAS_PERMISOS,
   PERMISOS,
+  PERMISOS_SOLO_ADMINISTRADOR,
   ROLES_BASE,
   esPermiso,
   type CodigoRolBase,
@@ -36,3 +37,17 @@ export {
   type RespuestaUsuarios,
   type RolConPermisos,
 } from './usuarios.js';
+export {
+  AUDITORIA_POR_PAGINA,
+  ETIQUETAS_TIPOS_AUDITORIA,
+  TIPOS_AUDITORIA,
+  ZONA_HORARIA,
+  filtroAuditoriaSchema,
+  inicioDelDiaEnLima,
+  registroAuditoriaSchema,
+  respuestaAuditoriaSchema,
+  type FiltroAuditoria,
+  type RegistroAuditoria,
+  type RespuestaAuditoria,
+  type TipoAuditoria,
+} from './auditoria.js';

@@ -1,6 +1,7 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   CODIGO_ROL_ADMINISTRADOR,
+  PERMISOS_SOLO_ADMINISTRADOR,
   ROLES_BASE,
   type Permiso,
   type RolConPermisos,
@@ -53,6 +54,9 @@ export class RolesService {
       const rol = await this.bloquearRol(tx, rolId);
       if (rol.codigo === CODIGO_ROL_ADMINISTRADOR) {
         throw new ConflictException('Los permisos del Administrador no se pueden cambiar');
+      }
+      if (permisos.some((permiso) => PERMISOS_SOLO_ADMINISTRADOR.includes(permiso))) {
+        throw new ConflictException('Ese permiso es solo del Administrador');
       }
       const guardados = await tx.rolPermiso.findMany({
         where: { rolId },

@@ -1,0 +1,71 @@
+import { ETIQUETAS_PERMISOS, PERMISOS, type Permiso } from '@lotiva/shared';
+
+type Valor = unknown;
+
+function campo(valor: Valor, nombre: string): unknown {
+  return typeof valor === 'object' && valor !== null
+    ? (valor as Record<string, unknown>)[nombre]
+    : undefined;
+}
+
+function texto(valor: Valor, nombre: string): string | undefined {
+  const dato = campo(valor, nombre);
+  return typeof dato === 'string' ? dato : undefined;
+}
+
+function permisos(valor: Valor): Permiso[] | undefined {
+  const dato = campo(valor, 'permisos');
+  if (!Array.isArray(dato)) return undefined;
+  return PERMISOS.filter((permiso) => dato.includes(permiso));
+}
+
+const estado = (activa: boolean) => (activa ? 'Activa' : 'Desactivada');
+
+/**
+ * Convierte el antes y el después guardados en frases para la pantalla.
+ * `roles` traduce el código de cada rol de la empresa a su nombre.
+ * Si los datos no tienen la forma esperada, devuelve una lista vacía.
+ */
+export function describirCambio(
+  tipo: string,
+  anterior: Valor,
+  nuevo: Valor,
+  roles: ReadonlyMap<string, string>,
+): string[] {
+  const nombreRol = (codigo: string) => roles.get(codigo) ?? codigo;
+
+  switch (tipo) {
+    case 'invitar': {
+      const correo = texto(nuevo, 'correo');
+      const rol = texto(nuevo, 'rol');
+      return correo && rol ? [`Invitación a ${correo} con el rol ${nombreRol(rol)}`] : [];
+    }
+    case 'cambiar_rol': {
+      const antes = texto(anterior, 'rol');
+      const despues = texto(nuevo, 'rol');
+      return antes && despues ? [`Rol: ${nombreRol(antes)} → ${nombreRol(despues)}`] : [];
+    }
+    case 'desactivar':
+    case 'reactivar': {
+      const antes = campo(anterior, 'activa');
+      const despues = campo(nuevo, 'activa');
+      return typeof antes === 'boolean' && typeof despues === 'boolean'
+        ? [`Estado: ${estado(antes)} → ${estado(despues)}`]
+        : [];
+    }
+    case 'cambiar_permisos': {
+      const antes = permisos(anterior);
+      const despues = permisos(nuevo);
+      if (!antes || !despues) return [];
+      const lista = (valores: Permiso[]) => valores.map((p) => ETIQUETAS_PERMISOS[p]).join(', ');
+      const agregados = despues.filter((p) => !antes.includes(p));
+      const quitados = antes.filter((p) => !despues.includes(p));
+      return [
+        ...(agregados.length ? [`Permisos agregados: ${lista(agregados)}`] : []),
+        ...(quitados.length ? [`Permisos quitados: ${lista(quitados)}`] : []),
+      ];
+    }
+    default:
+      return [];
+  }
+}

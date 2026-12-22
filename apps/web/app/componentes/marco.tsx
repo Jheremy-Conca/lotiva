@@ -8,6 +8,7 @@ const ENLACES: { href: string; texto: string; permisos: Permiso[] }[] = [
   { href: '/', texto: 'Inicio', permisos: [] },
   { href: '/usuarios', texto: 'Usuarios', permisos: ['usuarios.ver', 'usuarios.invitar'] },
   { href: '/roles', texto: 'Roles', permisos: ['roles.ver'] },
+  { href: '/auditoria', texto: 'Auditoría', permisos: ['auditoria.ver'] },
 ];
 
 /** Encabezado con el menú (según permisos) y el botón para salir. */
