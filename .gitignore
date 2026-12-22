@@ -1,0 +1,10 @@
+# Contexto privado (nunca subir)
+CLAUDE.local.md
+
+# Variables de entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Datos reales (proformas, listas de precios, clientes)
+datos-privados/
