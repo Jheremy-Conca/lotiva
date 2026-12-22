@@ -8,6 +8,7 @@ import { Test } from '@nestjs/testing';
 import { ROLES_BASE, type CodigoRolBase } from '@lotiva/shared';
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair, type CryptoKey } from 'jose';
 import { AppModule } from '../../src/app.module.js';
+import { AlmacenArchivos, type Archivo } from '../../src/archivos/almacen-archivos.js';
 import { ProveedorAuth, type ResultadoInvitacion } from '../../src/auth/proveedor-auth.js';
 import { VerificadorToken } from '../../src/auth/verificador-token.js';
 import { BaseDatosService } from '../../src/base-datos/base-datos.service.js';
@@ -32,6 +33,25 @@ export class ProveedorAuthFalso extends ProveedorAuth {
   }
 }
 
+/** Almacén de archivos en memoria, en lugar de Supabase Storage. */
+export class AlmacenFalso extends AlmacenArchivos {
+  archivos = new Map<string, Archivo>();
+
+  subir(ruta: string, archivo: Archivo): Promise<void> {
+    this.archivos.set(ruta, archivo);
+    return Promise.resolve();
+  }
+
+  descargar(ruta: string): Promise<Archivo | null> {
+    return Promise.resolve(this.archivos.get(ruta) ?? null);
+  }
+
+  eliminar(ruta: string): Promise<void> {
+    this.archivos.delete(ruta);
+    return Promise.resolve();
+  }
+}
+
 export interface OpcionesToken {
   clave?: CryptoKey;
   emisor?: string;
@@ -43,13 +63,23 @@ export interface OpcionesPedido {
   token?: string;
   metodo?: string;
   cuerpo?: unknown;
+  /** Para subir archivos (multipart/form-data). */
+  formulario?: FormData;
+}
+
+export interface RespuestaPrueba {
+  estado: number;
+  /** JSON ya leído; si la respuesta no es JSON, sus bytes. */
+  cuerpo: unknown;
+  tipo: string | null;
 }
 
 export interface AppPrueba {
   app: INestApplication;
   proveedor: ProveedorAuthFalso;
+  almacen: AlmacenFalso;
   firmar(usuarioId: string, opciones?: OpcionesToken): Promise<string>;
-  pedir(ruta: string, opciones?: OpcionesPedido): Promise<{ estado: number; cuerpo: unknown }>;
+  pedir(ruta: string, opciones?: OpcionesPedido): Promise<RespuestaPrueba>;
   cerrar(): Promise<void>;
 }
 
@@ -59,6 +89,7 @@ export async function iniciarAppPrueba(): Promise<AppPrueba> {
     keys: [{ ...(await exportJWK(claves.publicKey)), alg: 'ES256' }],
   });
   const proveedor = new ProveedorAuthFalso();
+  const almacen = new AlmacenFalso();
 
   const modulo = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(BaseDatosService)
@@ -67,6 +98,8 @@ export async function iniciarAppPrueba(): Promise<AppPrueba> {
     .useValue(new VerificadorToken(jwks, EMISOR))
     .overrideProvider(ProveedorAuth)
     .useValue(proveedor)
+    .overrideProvider(AlmacenArchivos)
+    .useValue(almacen)
     .compile();
   const app = modulo.createNestApplication();
   await app.listen(0);
@@ -82,7 +115,7 @@ export async function iniciarAppPrueba(): Promise<AppPrueba> {
       .setExpirationTime(opciones.vence ?? '5m')
       .sign(opciones.clave ?? claves.privateKey);
 
-  const pedir = async (ruta: string, opciones: OpcionesPedido = {}) => {
+  const pedir = async (ruta: string, opciones: OpcionesPedido = {}): Promise<RespuestaPrueba> => {
     const token = opciones.token ?? (opciones.usuario ? await firmar(opciones.usuario) : undefined);
     const respuesta = await fetch(`${url}${ruta}`, {
       method: opciones.metodo ?? 'GET',
@@ -91,11 +124,16 @@ export async function iniciarAppPrueba(): Promise<AppPrueba> {
         ...(opciones.cuerpo === undefined ? {} : { 'content-type': 'application/json' }),
       },
       ...(opciones.cuerpo === undefined ? {} : { body: JSON.stringify(opciones.cuerpo) }),
+      ...(opciones.formulario ? { body: opciones.formulario } : {}),
     });
-    return { estado: respuesta.status, cuerpo: await respuesta.json() };
+    const tipo = respuesta.headers.get('content-type');
+    const cuerpo: unknown = tipo?.includes('json')
+      ? await respuesta.json()
+      : new Uint8Array(await respuesta.arrayBuffer());
+    return { estado: respuesta.status, cuerpo, tipo };
   };
 
-  return { app, proveedor, firmar, pedir, cerrar: () => app.close() };
+  return { app, proveedor, almacen, firmar, pedir, cerrar: () => app.close() };
 }
 
 /** Crea una empresa con los 4 roles base y sus permisos. Devuelve el id de cada rol. */

@@ -10,26 +10,44 @@ export interface RespuestaApi {
  * Llama a la API desde el servidor de Next.js con el token de la sesión.
  * La API valida el token, la empresa y los permisos en cada llamada.
  */
-export async function llamarApi(
-  ruta: string,
-  opciones: { metodo?: 'GET' | 'POST' | 'PUT'; cuerpo?: unknown } = {},
-): Promise<RespuestaApi> {
+interface OpcionesLlamada {
+  metodo?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  cuerpo?: unknown;
+  /** Para subir archivos (multipart/form-data). */
+  formulario?: FormData;
+}
+
+async function pedirApi(ruta: string, opciones: OpcionesLlamada): Promise<Response | null> {
   const supabase = await supabaseServidor();
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
-  if (!token) return { estado: 401, cuerpo: null };
+  if (!token) return null;
 
-  const respuesta = await fetch(`${configuracionWeb().apiUrl}${ruta}`, {
+  return fetch(`${configuracionWeb().apiUrl}${ruta}`, {
     method: opciones.metodo ?? 'GET',
     headers: {
       authorization: `Bearer ${token}`,
       ...(opciones.cuerpo === undefined ? {} : { 'content-type': 'application/json' }),
     },
     ...(opciones.cuerpo === undefined ? {} : { body: JSON.stringify(opciones.cuerpo) }),
+    ...(opciones.formulario ? { body: opciones.formulario } : {}),
     cache: 'no-store',
   });
+}
+
+export async function llamarApi(
+  ruta: string,
+  opciones: OpcionesLlamada = {},
+): Promise<RespuestaApi> {
+  const respuesta = await pedirApi(ruta, opciones);
+  if (!respuesta) return { estado: 401, cuerpo: null };
   const texto = await respuesta.text();
   return { estado: respuesta.status, cuerpo: texto ? (JSON.parse(texto) as unknown) : null };
+}
+
+/** Igual que llamarApi, pero devuelve la respuesta tal cual (por ejemplo, una imagen). */
+export async function llamarApiArchivo(ruta: string): Promise<Response | null> {
+  return pedirApi(ruta, {});
 }
 
 /** Mensaje de error de la API para mostrar a la persona. */

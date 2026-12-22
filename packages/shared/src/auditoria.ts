@@ -9,6 +9,8 @@ export const TIPOS_AUDITORIA = [
   'desactivar',
   'reactivar',
   'cambiar_permisos',
+  'editar_empresa',
+  'cambiar_logo',
 ] as const;
 export type TipoAuditoria = (typeof TIPOS_AUDITORIA)[number];
 
@@ -18,6 +20,8 @@ export const ETIQUETAS_TIPOS_AUDITORIA: Readonly<Record<TipoAuditoria, string>> 
   desactivar: 'Desactivación',
   reactivar: 'Reactivación',
   cambiar_permisos: 'Cambio de permisos',
+  editar_empresa: 'Datos de la empresa',
+  cambiar_logo: 'Logo',
 };
 
 /** Perú no cambia de hora en el año: Lima siempre está a UTC−5. */

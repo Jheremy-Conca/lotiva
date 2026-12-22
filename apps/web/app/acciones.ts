@@ -2,7 +2,9 @@
 
 import {
   PERMISOS,
+  LOGO_TAMANO_MAXIMO,
   cambioActivoSchema,
+  cambioEmpresaSchema,
   cambioPermisosSchema,
   cambioRolSchema,
   invitacionSchema,
@@ -113,4 +115,43 @@ export async function guardarPermisos(
     cuerpo: { permisos },
   });
   return resultado(respuesta, 'Permisos guardados', '/roles');
+}
+
+export async function guardarEmpresa(
+  _previo: EstadoAccion,
+  datos: FormData,
+): Promise<EstadoAccion> {
+  // Se valida aquí para avisar rápido; la API vuelve a validar todo.
+  const validacion = cambioEmpresaSchema.safeParse({
+    razonSocial: campoTexto(datos, 'razonSocial'),
+    nombreComercial: campoTexto(datos, 'nombreComercial'),
+    direccion: campoTexto(datos, 'direccion'),
+  });
+  if (!validacion.success) {
+    return { tipo: 'error', mensaje: validacion.error.issues.map((p) => p.message).join('. ') };
+  }
+  const respuesta = await llamarApi('/empresa', { metodo: 'PUT', cuerpo: validacion.data });
+  revalidatePath('/', 'layout');
+  return resultado(respuesta, 'Datos guardados', '/empresa');
+}
+
+export async function subirLogo(_previo: EstadoAccion, datos: FormData): Promise<EstadoAccion> {
+  const archivo = datos.get('logo');
+  if (!(archivo instanceof File) || archivo.size === 0) {
+    return { tipo: 'error', mensaje: 'Elige un archivo para el logo' };
+  }
+  if (archivo.size > LOGO_TAMANO_MAXIMO) {
+    return { tipo: 'error', mensaje: 'El logo debe pesar como máximo 1 MB' };
+  }
+  const formulario = new FormData();
+  formulario.append('logo', archivo, archivo.name);
+  const respuesta = await llamarApi('/empresa/logo', { metodo: 'PUT', formulario });
+  revalidatePath('/', 'layout');
+  return resultado(respuesta, 'Logo guardado', '/empresa');
+}
+
+export async function quitarLogo(): Promise<EstadoAccion> {
+  const respuesta = await llamarApi('/empresa/logo', { metodo: 'DELETE' });
+  revalidatePath('/', 'layout');
+  return resultado(respuesta, 'Logo quitado', '/empresa');
 }

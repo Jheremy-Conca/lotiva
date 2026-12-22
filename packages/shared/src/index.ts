@@ -51,3 +51,11 @@ export {
   type RespuestaAuditoria,
   type TipoAuditoria,
 } from './auditoria.js';
+export {
+  LOGO_TAMANO_MAXIMO,
+  TIPOS_LOGO,
+  cambioEmpresaSchema,
+  datosEmpresaSchema,
+  type CambioEmpresa,
+  type DatosEmpresa,
+} from './empresa.js';
