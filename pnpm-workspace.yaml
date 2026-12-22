@@ -2,6 +2,17 @@ packages:
   - apps/*
   - packages/*
 
-# Solo estos paquetes pueden ejecutar scripts al instalarse.
+# Solo estos paquetes pueden ejecutar scripts al instalarse (true).
+# Los marcados con false no lo necesitan: se instala igual sin el script.
 allowBuilds:
   '@swc/core': true
+  '@prisma/engines': true
+  prisma: true
+  supabase: true
+  esbuild: false
+
+# Versiones forzadas en dependencias internas, por alertas de seguridad.
+# Quitar cuando Prisma traiga versiones corregidas.
+overrides:
+  effect: 3.22.6 # GHSA-7589-6fvf-x4pw (lo usa @prisma/config)
+  mysql2: 3.26.6 # GHSA-f763-mv98-7rv9 (lo usa la CLI de Prisma; no usamos MySQL)

@@ -195,4 +195,7 @@ Usar Node 26 y pnpm 12.
 - Pruebas: `pnpm test`
 - Build: `pnpm build`
 - Formato: `pnpm format:check` / `pnpm format`
-- Migraciones: pendiente (paso de base de datos)
+- Pruebas de integración: `pnpm test:integracion` (PostgreSQL real; borra y recrea solo la base `_pruebas`)
+- Supabase local: `pnpm supabase:iniciar` / `pnpm supabase:detener`
+- Migraciones: `pnpm db:migrar` (crear una nueva: `pnpm --filter @lotiva/api db:migrar:dev`)
+- Rol de la API y datos ficticios: `pnpm db:rol-api`, `pnpm db:seed`

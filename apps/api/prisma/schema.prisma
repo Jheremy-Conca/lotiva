@@ -1,0 +1,132 @@
+// Esquema de la base de datos. Las tablas viven en el esquema "lotiva", que
+// Supabase no publica en su API web: los datos solo pasan por nuestra API.
+// Las políticas de RLS están en las migraciones SQL (prisma/migrations).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["lotiva"]
+}
+
+/// Empresa que usa el sistema.
+model Empresa {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ruc             String   @unique @db.Char(11)
+  razonSocial     String   @map("razon_social")
+  nombreComercial String?  @map("nombre_comercial")
+  direccion       String?
+  /// Ruta del logo en Supabase Storage.
+  logoRuta        String?  @map("logo_ruta")
+  activa          Boolean  @default(true)
+  creadoEn        DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn   DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  roles           Rol[]
+  membresias      Membresia[]
+  rolPermisos     RolPermiso[]
+  auditoria       Auditoria[]
+  usuariosActivos Usuario[]    @relation("EmpresaActiva")
+
+  @@map("empresas")
+  @@schema("lotiva")
+}
+
+/// Persona que inicia sesión. El id es el mismo de Supabase Auth.
+model Usuario {
+  id              String   @id @db.Uuid
+  correo          String   @unique
+  nombre          String
+  /// Empresa con la que está trabajando. Solo puede ser una donde es miembro.
+  empresaActivaId String?  @map("empresa_activa_id") @db.Uuid
+  creadoEn        DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn   DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresaActiva Empresa?    @relation("EmpresaActiva", fields: [empresaActivaId], references: [id])
+  membresias    Membresia[]
+  auditoria     Auditoria[]
+
+  @@map("usuarios")
+  @@schema("lotiva")
+}
+
+/// Rol dentro de una empresa. El código es único por empresa.
+model Rol {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId     String   @map("empresa_id") @db.Uuid
+  codigo        String
+  nombre        String
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa    Empresa      @relation(fields: [empresaId], references: [id])
+  permisos   RolPermiso[]
+  membresias Membresia[]
+
+  @@unique([empresaId, codigo])
+  @@unique([empresaId, id])
+  @@map("roles")
+  @@schema("lotiva")
+}
+
+/// Permiso asignado a un rol. Los permisos posibles están en packages/shared.
+model RolPermiso {
+  empresaId String   @map("empresa_id") @db.Uuid
+  rolId     String   @map("rol_id") @db.Uuid
+  permiso   String
+  creadoEn  DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+  rol     Rol     @relation(fields: [empresaId, rolId], references: [empresaId, id])
+
+  @@id([rolId, permiso])
+  @@index([empresaId])
+  @@map("rol_permisos")
+  @@schema("lotiva")
+}
+
+/// Pertenencia de un usuario a una empresa, con su rol.
+model Membresia {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId     String   @map("empresa_id") @db.Uuid
+  usuarioId     String   @map("usuario_id") @db.Uuid
+  rolId         String   @map("rol_id") @db.Uuid
+  activa        Boolean  @default(true)
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+  usuario Usuario @relation(fields: [usuarioId], references: [id])
+  rol     Rol     @relation(fields: [empresaId, rolId], references: [empresaId, id])
+
+  @@unique([empresaId, usuarioId])
+  @@index([usuarioId])
+  @@map("membresias")
+  @@schema("lotiva")
+}
+
+/// Registro de cambios. No se modifica ni se borra.
+model Auditoria {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId     String   @map("empresa_id") @db.Uuid
+  /// Quién hizo el cambio. Vacío si lo hizo el sistema.
+  usuarioId     String?  @map("usuario_id") @db.Uuid
+  fecha         DateTime @default(now()) @db.Timestamptz(3)
+  entidad       String
+  entidadId     String   @map("entidad_id")
+  accion        String
+  valorAnterior Json?    @map("valor_anterior")
+  valorNuevo    Json?    @map("valor_nuevo")
+
+  empresa Empresa  @relation(fields: [empresaId], references: [id])
+  usuario Usuario? @relation(fields: [usuarioId], references: [id])
+
+  @@index([empresaId, fecha(sort: Desc)])
+  @@map("auditoria")
+  @@schema("lotiva")
+}
