@@ -1,4 +1,10 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { NextConfig } from 'next';
+
+// El .env está en la raíz del monorepo, no en apps/web.
+const archivoEnv = fileURLToPath(new URL('../../.env', import.meta.url));
+if (existsSync(archivoEnv)) process.loadEnvFile(archivoEnv);
 
 const configuracion: NextConfig = {
   reactStrictMode: true,

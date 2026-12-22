@@ -1,0 +1,9 @@
+<h2>Te invitaron a unirte</h2>
+<p>Te invitaron a trabajar en el sistema de tu empresa.</p>
+<p>Para aceptar, crea tu contraseña en este enlace:</p>
+<p>
+  <a href="{{ .SiteURL }}/auth/confirmar?token_hash={{ .TokenHash }}&type=invite"
+    >Aceptar invitación</a
+  >
+</p>
+<p>El enlace vence en 24 horas. Si no esperabas este correo, puedes ignorarlo.</p>
