@@ -186,4 +186,13 @@ Primera meta útil: crear una cotización, aprobarla y descargar el PDF.
 - Antes de usar datos reales: backup con restauración probada, y revisión de permisos, kardex y facturación por un programador con experiencia.
 
 ## Comandos
-Completar al crear el monorepo: instalar, desarrollar, typecheck, lint, pruebas, build y migraciones.
+Usar Node 26 y pnpm 12.
+
+- Instalar: `pnpm install`
+- Desarrollar: `pnpm dev`
+- Typecheck: `pnpm typecheck`
+- Lint: `pnpm lint` (sin advertencias)
+- Pruebas: `pnpm test`
+- Build: `pnpm build`
+- Formato: `pnpm format:check` / `pnpm format`
+- Migraciones: pendiente (paso de base de datos)

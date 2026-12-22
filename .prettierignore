@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+**/dist
+**/.next
+**/next-env.d.ts
+**/coverage
+CLAUDE.md
+CLAUDE.local.md
