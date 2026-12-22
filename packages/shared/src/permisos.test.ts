@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ETIQUETAS_PERMISOS, PERMISOS, ROLES_BASE, esPermiso } from './permisos.js';
+import {
+  ETIQUETAS_PERMISOS,
+  PERMISOS,
+  PERMISOS_SOLO_ADMINISTRADOR,
+  ROLES_BASE,
+  esPermiso,
+} from './permisos.js';
 
 describe('permisos', () => {
   it('no tiene permisos repetidos', () => {
@@ -15,6 +21,7 @@ describe('permisos', () => {
       .filter(([, rol]) => rol.permisos.includes('auditoria.ver'))
       .map(([codigo]) => codigo);
     expect(conAuditoria).toEqual(['administrador']);
+    expect(PERMISOS_SOLO_ADMINISTRADOR).toEqual(['auditoria.ver']);
   });
 
   it('reconoce permisos válidos e inválidos', () => {

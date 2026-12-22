@@ -30,6 +30,9 @@ export const ETIQUETAS_PERMISOS: Readonly<Record<Permiso, string>> = {
 /** El rol Administrador siempre tiene todos los permisos y no se puede cambiar. */
 export const CODIGO_ROL_ADMINISTRADOR = 'administrador';
 
+/** Permisos que solo tiene el Administrador: no se pueden dar a otro rol. */
+export const PERMISOS_SOLO_ADMINISTRADOR: readonly Permiso[] = ['auditoria.ver'];
+
 export type CodigoRolBase = 'administrador' | 'encargado' | 'vendedor' | 'solo_lectura';
 
 /**

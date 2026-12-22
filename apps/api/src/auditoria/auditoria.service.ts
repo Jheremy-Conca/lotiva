@@ -1,0 +1,104 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  AUDITORIA_POR_PAGINA,
+  inicioDelDiaEnLima,
+  type FiltroAuditoria,
+  type RespuestaAuditoria,
+} from '@lotiva/shared';
+import { contextoEmpresa, type SesionValidada } from '../auth/sesion.js';
+import { BaseDatosService } from '../base-datos/base-datos.service.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import { describirCambio } from './describir.js';
+
+const UN_DIA_MS = 24 * 60 * 60 * 1000;
+
+@Injectable()
+export class AuditoriaService {
+  constructor(@Inject(BaseDatosService) private readonly bd: BaseDatosService) {}
+
+  /** Registros de la empresa activa, del más nuevo al más antiguo. */
+  async listar(sesion: SesionValidada, filtro: FiltroAuditoria): Promise<RespuestaAuditoria> {
+    const contexto = contextoEmpresa(sesion);
+    const fecha: Prisma.DateTimeFilter = {
+      ...(filtro.desde ? { gte: inicioDelDiaEnLima(filtro.desde) } : {}),
+      // "Hasta" incluye todo ese día: corta al inicio del día siguiente.
+      ...(filtro.hasta
+        ? { lt: new Date(inicioDelDiaEnLima(filtro.hasta).getTime() + UN_DIA_MS) }
+        : {}),
+    };
+    const where: Prisma.AuditoriaWhereInput = {
+      empresaId: contexto.empresaId,
+      ...(filtro.desde || filtro.hasta ? { fecha } : {}),
+      ...(filtro.usuarioId ? { usuarioId: filtro.usuarioId } : {}),
+      ...(filtro.tipo ? { accion: filtro.tipo } : {}),
+    };
+
+    return this.bd.enEmpresa(contexto, async (tx) => {
+      const [total, filas, autores, roles] = await Promise.all([
+        tx.auditoria.count({ where }),
+        tx.auditoria.findMany({
+          where,
+          select: {
+            id: true,
+            fecha: true,
+            entidad: true,
+            entidadId: true,
+            accion: true,
+            valorAnterior: true,
+            valorNuevo: true,
+            usuario: { select: { id: true, nombre: true } },
+          },
+          orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
+          skip: (filtro.pagina - 1) * AUDITORIA_POR_PAGINA,
+          take: AUDITORIA_POR_PAGINA,
+        }),
+        tx.usuario.findMany({
+          where: { auditoria: { some: { empresaId: contexto.empresaId } } },
+          select: { id: true, nombre: true },
+          orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
+        }),
+        tx.rol.findMany({
+          where: { empresaId: contexto.empresaId },
+          select: { id: true, codigo: true, nombre: true },
+        }),
+      ]);
+
+      // A quién se le hizo cada cambio: la persona de la membresía o el rol.
+      const idsMembresias = filas.filter((f) => f.entidad === 'membresia').map((f) => f.entidadId);
+      const membresias = idsMembresias.length
+        ? await tx.membresia.findMany({
+            where: { empresaId: contexto.empresaId, id: { in: [...new Set(idsMembresias)] } },
+            select: { id: true, usuario: { select: { nombre: true } } },
+          })
+        : [];
+      const personas = new Map(membresias.map((m) => [m.id, m.usuario.nombre]));
+      const rolesPorId = new Map(roles.map((r) => [r.id, r.nombre]));
+      const rolesPorCodigo = new Map(roles.map((r) => [r.codigo, r.nombre]));
+
+      return {
+        elementos: filas.map((fila) => ({
+          id: fila.id,
+          fecha: fila.fecha.toISOString(),
+          autor: fila.usuario,
+          tipo: fila.accion,
+          objetivo:
+            (fila.entidad === 'membresia'
+              ? personas.get(fila.entidadId)
+              : fila.entidad === 'rol'
+                ? rolesPorId.get(fila.entidadId)
+                : undefined) ?? null,
+          detalle: describirCambio(
+            fila.accion,
+            fila.valorAnterior,
+            fila.valorNuevo,
+            rolesPorCodigo,
+          ),
+        })),
+        total,
+        pagina: filtro.pagina,
+        porPagina: AUDITORIA_POR_PAGINA,
+        autores,
+      };
+    });
+  }
+}

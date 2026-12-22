@@ -1,5 +1,10 @@
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
-import { PERMISOS, type Permiso } from '@lotiva/shared';
+import {
+  CODIGO_ROL_ADMINISTRADOR,
+  PERMISOS,
+  PERMISOS_SOLO_ADMINISTRADOR,
+  type Permiso,
+} from '@lotiva/shared';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import type { SesionValidada } from './sesion.js';
 
@@ -73,6 +78,9 @@ export class SesionService {
 
 /** El Administrador siempre tiene todos los permisos (docs/decisiones/0002). */
 export function permisosDelRol(codigoRol: string, guardados: readonly string[]): Permiso[] {
-  if (codigoRol === 'administrador') return [...PERMISOS];
-  return PERMISOS.filter((permiso) => guardados.includes(permiso));
+  if (codigoRol === CODIGO_ROL_ADMINISTRADOR) return [...PERMISOS];
+  // Un permiso solo del Administrador no cuenta en otro rol, aunque estuviera guardado.
+  return PERMISOS.filter(
+    (permiso) => guardados.includes(permiso) && !PERMISOS_SOLO_ADMINISTRADOR.includes(permiso),
+  );
 }
