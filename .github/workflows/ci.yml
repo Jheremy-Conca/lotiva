@@ -20,6 +20,22 @@ jobs:
     name: Typecheck, lint, pruebas y build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Base temporal del CI, con datos ficticios: se borra al terminar.
+      DATABASE_URL_PRUEBAS: postgresql://postgres:postgres@localhost:5432/lotiva_pruebas
+      DATABASE_URL_API: postgresql://lotiva_api:solo-para-el-ci-temporal@localhost:5432/lotiva_pruebas
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,6 +62,9 @@ jobs:
 
       - name: Pruebas
         run: pnpm run test
+
+      - name: Pruebas de integración (PostgreSQL real, migraciones desde cero)
+        run: pnpm run test:integracion
 
       - name: Build
         run: pnpm run build

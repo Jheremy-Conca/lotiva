@@ -1,13 +1,9 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
+import { leerConfiguracion } from './configuracion.js';
 
-const PUERTO_POR_DEFECTO = 3001;
-
-async function iniciar(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
-  const puerto = Number(process.env['API_PUERTO'] ?? PUERTO_POR_DEFECTO);
-  await app.listen(puerto);
-}
-
-await iniciar();
+const { API_PUERTO } = leerConfiguracion(process.env);
+const app = await NestFactory.create(AppModule);
+app.enableShutdownHooks();
+await app.listen(API_PUERTO);

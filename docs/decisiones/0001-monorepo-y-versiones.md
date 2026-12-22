@@ -31,3 +31,17 @@
 - Solo los paquetes listados en `allowBuilds` (`pnpm-workspace.yaml`) pueden
   ejecutar scripts al instalarse. Hoy: `@swc/core`.
 - La telemetría de Next.js se desactiva en CI con `NEXT_TELEMETRY_DISABLED=1`.
+
+## Versiones forzadas (overrides)
+
+En `pnpm-workspace.yaml` se fuerzan versiones corregidas de dependencias
+internas de la CLI de Prisma, por alertas de seguridad altas:
+
+| Paquete | De     | A      | Alerta                                |
+| ------- | ------ | ------ | ------------------------------------- |
+| effect  | 3.20.0 | 3.22.6 | GHSA-7589-6fvf-x4pw                   |
+| mysql2  | 3.24.4 | 3.26.6 | GHSA-f763-mv98-7rv9 (no usamos MySQL) |
+
+Son cambios menores dentro de la misma versión mayor. Quitar cuando Prisma los actualice.
+
+- `esbuild` no ejecuta su script de instalación (`allowBuilds: false`): no lo necesita.

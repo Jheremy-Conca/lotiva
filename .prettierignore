@@ -5,3 +5,4 @@ pnpm-lock.yaml
 **/coverage
 CLAUDE.md
 CLAUDE.local.md
+apps/api/src/generated

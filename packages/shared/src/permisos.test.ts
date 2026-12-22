@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+import { PERMISOS, ROLES_BASE, esPermiso } from './permisos.js';
+
+describe('permisos', () => {
+  it('no tiene permisos repetidos', () => {
+    expect(new Set(PERMISOS).size).toBe(PERMISOS.length);
+  });
+
+  it('el Administrador tiene todos los permisos', () => {
+    expect([...ROLES_BASE.administrador.permisos].sort()).toEqual([...PERMISOS].sort());
+  });
+
+  it('solo el Administrador puede ver la auditoría', () => {
+    const conAuditoria = Object.entries(ROLES_BASE)
+      .filter(([, rol]) => rol.permisos.includes('auditoria.ver'))
+      .map(([codigo]) => codigo);
+    expect(conAuditoria).toEqual(['administrador']);
+  });
+
+  it('reconoce permisos válidos e inválidos', () => {
+    expect(esPermiso('usuarios.ver')).toBe(true);
+    expect(esPermiso('usuarios.borrar')).toBe(false);
+  });
+});
