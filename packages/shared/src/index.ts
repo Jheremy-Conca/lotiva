@@ -1,5 +1,13 @@
 export { NOMBRE_SISTEMA } from './marca.js';
-export { PERMISOS, ROLES_BASE, esPermiso, type CodigoRolBase, type Permiso } from './permisos.js';
+export {
+  CODIGO_ROL_ADMINISTRADOR,
+  ETIQUETAS_PERMISOS,
+  PERMISOS,
+  ROLES_BASE,
+  esPermiso,
+  type CodigoRolBase,
+  type Permiso,
+} from './permisos.js';
 export { respuestaSaludSchema, type RespuestaSalud } from './salud.js';
 export {
   LARGO_MINIMO_CONTRASENA,
@@ -13,3 +21,18 @@ export {
   type RespuestaInvitacion,
   type RespuestaSesion,
 } from './sesion.js';
+export {
+  USUARIOS_POR_PAGINA,
+  cambioActivoSchema,
+  cambioPermisosSchema,
+  cambioRolSchema,
+  filtroUsuariosSchema,
+  miembroSchema,
+  respuestaRolesSchema,
+  respuestaUsuariosSchema,
+  rolConPermisosSchema,
+  type FiltroUsuarios,
+  type Miembro,
+  type RespuestaUsuarios,
+  type RolConPermisos,
+} from './usuarios.js';

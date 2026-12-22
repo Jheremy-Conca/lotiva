@@ -15,6 +15,21 @@ export const PERMISOS = [
 
 export type Permiso = (typeof PERMISOS)[number];
 
+/** Nombre de cada permiso para mostrar en pantalla. */
+export const ETIQUETAS_PERMISOS: Readonly<Record<Permiso, string>> = {
+  'empresa.ver': 'Ver datos de la empresa',
+  'empresa.editar': 'Editar datos de la empresa',
+  'usuarios.ver': 'Ver usuarios',
+  'usuarios.invitar': 'Invitar usuarios',
+  'usuarios.editar': 'Cambiar rol y desactivar usuarios',
+  'roles.ver': 'Ver roles y permisos',
+  'roles.editar': 'Cambiar permisos de los roles',
+  'auditoria.ver': 'Ver auditoría',
+};
+
+/** El rol Administrador siempre tiene todos los permisos y no se puede cambiar. */
+export const CODIGO_ROL_ADMINISTRADOR = 'administrador';
+
 export type CodigoRolBase = 'administrador' | 'encargado' | 'vendedor' | 'solo_lectura';
 
 /**

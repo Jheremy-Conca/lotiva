@@ -1,9 +1,17 @@
 'use server';
 
-import { invitacionSchema, respuestaInvitacionSchema } from '@lotiva/shared';
+import {
+  PERMISOS,
+  cambioActivoSchema,
+  cambioPermisosSchema,
+  cambioRolSchema,
+  invitacionSchema,
+  respuestaInvitacionSchema,
+} from '@lotiva/shared';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { llamarApi, mensajeDeError } from '../lib/api';
+import { llamarApi, mensajeDeError, type RespuestaApi } from '../lib/api';
+import { campoTexto } from '../lib/formulario';
 import { supabaseServidor } from '../lib/supabase/servidor';
 
 export async function cerrarSesion(): Promise<void> {
@@ -48,10 +56,61 @@ export async function invitar(_previo: EstadoAccion, datos: FormData): Promise<E
   if (estado === 401) redirect('/iniciar-sesion');
   if (estado !== 201) return { tipo: 'error', mensaje: mensajeDeError(cuerpo) };
   const { cuentaNueva } = respuestaInvitacionSchema.parse(cuerpo);
+  revalidatePath('/usuarios');
   return {
     tipo: 'exito',
     mensaje: cuentaNueva
       ? `Invitación enviada a ${validacion.data.correo}. El enlace vence en 24 horas.`
       : `${validacion.data.correo} ya tenía cuenta: se agregó a esta empresa.`,
   };
+}
+
+/** Convierte la respuesta de la API en un aviso para la pantalla. */
+function resultado(respuesta: RespuestaApi, exito: string, ruta: string): EstadoAccion {
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 200) return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  revalidatePath(ruta);
+  return { tipo: 'exito', mensaje: exito };
+}
+
+export async function cambiarRolMiembro(
+  _previo: EstadoAccion,
+  datos: FormData,
+): Promise<EstadoAccion> {
+  const { rolCodigo } = cambioRolSchema.parse({ rolCodigo: campoTexto(datos, 'rolCodigo') });
+  const usuarioId = encodeURIComponent(campoTexto(datos, 'usuarioId'));
+  const respuesta = await llamarApi(`/usuarios/${usuarioId}/rol`, {
+    metodo: 'PUT',
+    cuerpo: { rolCodigo },
+  });
+  return resultado(respuesta, 'Rol actualizado', '/usuarios');
+}
+
+export async function cambiarActivoMiembro(
+  _previo: EstadoAccion,
+  datos: FormData,
+): Promise<EstadoAccion> {
+  const { activa } = cambioActivoSchema.parse({ activa: campoTexto(datos, 'activa') === 'si' });
+  const usuarioId = encodeURIComponent(campoTexto(datos, 'usuarioId'));
+  const respuesta = await llamarApi(`/usuarios/${usuarioId}/activo`, {
+    metodo: 'PUT',
+    cuerpo: { activa },
+  });
+  return resultado(respuesta, activa ? 'Usuario reactivado' : 'Usuario desactivado', '/usuarios');
+}
+
+export async function guardarPermisos(
+  _previo: EstadoAccion,
+  datos: FormData,
+): Promise<EstadoAccion> {
+  const marcados = datos.getAll('permisos').filter((valor) => typeof valor === 'string');
+  const { permisos } = cambioPermisosSchema.parse({
+    permisos: marcados.filter((valor) => (PERMISOS as readonly string[]).includes(valor)),
+  });
+  const rolId = encodeURIComponent(campoTexto(datos, 'rolId'));
+  const respuesta = await llamarApi(`/roles/${rolId}/permisos`, {
+    metodo: 'PUT',
+    cuerpo: { permisos },
+  });
+  return resultado(respuesta, 'Permisos guardados', '/roles');
 }

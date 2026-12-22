@@ -30,3 +30,9 @@ export const Sesion = createParamDecorator((_dato: unknown, contexto: ExecutionC
   if (!sesion) throw new Error('Ruta sin sesión: falta el guardia de sesión');
   return sesion;
 });
+
+/** Empresa y usuario de la sesión, para abrir una transacción con RLS. */
+export function contextoEmpresa(sesion: SesionValidada): { empresaId: string; usuarioId: string } {
+  if (!sesion.empresaActiva) throw new Error('La operación requiere una empresa activa');
+  return { empresaId: sesion.empresaActiva.id, usuarioId: sesion.usuario.id };
+}

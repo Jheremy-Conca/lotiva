@@ -2,7 +2,18 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from './auth/auth.module.js';
 import { BaseDatosModule } from './base-datos/base-datos.module.js';
 import { InvitacionesModule } from './invitaciones/invitaciones.module.js';
+import { RolesModule } from './roles/roles.module.js';
 import { SaludModule } from './salud/salud.module.js';
+import { UsuariosModule } from './usuarios/usuarios.module.js';
 
-@Module({ imports: [BaseDatosModule, AuthModule, InvitacionesModule, SaludModule] })
+@Module({
+  imports: [
+    BaseDatosModule,
+    AuthModule,
+    InvitacionesModule,
+    UsuariosModule,
+    RolesModule,
+    SaludModule,
+  ],
+})
 export class AppModule {}
