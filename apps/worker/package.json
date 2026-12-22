@@ -1,0 +1,21 @@
+{
+  "name": "@lotiva/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput & node --watch-path=dist --env-file-if-exists=../../.env dist/main.js",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings=0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "pg-boss": "12.43.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Solo estos paquetes pueden ejecutar scripts al instalarse.
+allowBuilds:
+  '@swc/core': true

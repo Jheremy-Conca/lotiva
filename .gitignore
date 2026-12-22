@@ -8,3 +8,11 @@ CLAUDE.local.md
 
 # Datos reales (proformas, listas de precios, clientes)
 datos-privados/
+
+# Dependencias y compilados
+node_modules/
+dist/
+.next/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
