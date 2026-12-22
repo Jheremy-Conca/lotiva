@@ -5,6 +5,11 @@ const esquema = z.object({
   DATABASE_URL_API: z
     .string({ error: 'Falta DATABASE_URL_API' })
     .startsWith('postgres', 'DATABASE_URL_API debe ser una conexión de PostgreSQL'),
+  SUPABASE_URL: z.url({ error: 'Falta SUPABASE_URL o no es una URL' }),
+  /** Clave secreta de Supabase: solo vive en la API, nunca en la web. */
+  SUPABASE_SECRET_KEY: z
+    .string({ error: 'Falta SUPABASE_SECRET_KEY' })
+    .min(20, 'SUPABASE_SECRET_KEY es demasiado corta'),
 });
 
 export type ConfiguracionApi = z.infer<typeof esquema>;
