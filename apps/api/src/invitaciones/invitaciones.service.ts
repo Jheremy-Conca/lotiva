@@ -35,8 +35,13 @@ export class InvitacionesService {
       if (id) {
         const membresia = await tx.membresia.findUnique({
           where: { empresaId_usuarioId: { empresaId: contexto.empresaId, usuarioId: id } },
-          select: { id: true },
+          select: { activa: true },
         });
+        if (membresia?.activa === false) {
+          throw new ConflictException(
+            'Esa persona está desactivada en esta empresa. Reactívala desde Usuarios',
+          );
+        }
         if (membresia) throw new ConflictException(YA_ES_MIEMBRO);
       }
       return id;

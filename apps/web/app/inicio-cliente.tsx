@@ -1,9 +1,9 @@
 'use client';
 
-import { ROLES_BASE, type RespuestaSesion } from '@lotiva/shared';
+import type { RespuestaSesion } from '@lotiva/shared';
 import { useActionState } from 'react';
-import { cambiarEmpresa, invitar, type EstadoAccion } from './acciones';
-import { Aviso, Boton, Campo } from './componentes/ui';
+import { cambiarEmpresa, type EstadoAccion } from './acciones';
+import { Aviso, Boton } from './componentes/ui';
 
 const INICIAL: EstadoAccion = { tipo: 'inicial', mensaje: '' };
 
@@ -45,35 +45,5 @@ export function ElegirEmpresa({
         ))}
       </ul>
     </div>
-  );
-}
-
-export function FormularioInvitacion() {
-  const [estado, accion, pendiente] = useActionState(invitar, INICIAL);
-  return (
-    <form action={accion}>
-      {estado.tipo !== 'inicial' && <Aviso tipo={estado.tipo}>{estado.mensaje}</Aviso>}
-      <div className="grid gap-x-3 sm:grid-cols-2">
-        <Campo etiqueta="Nombre" name="nombre" required maxLength={120} />
-        <Campo etiqueta="Correo" name="correo" type="email" required />
-      </div>
-      <label className="mb-3 block text-sm">
-        <span className="mb-1 block font-medium text-slate-700">Rol</span>
-        <select
-          name="rolCodigo"
-          defaultValue="vendedor"
-          className="w-full rounded-md border border-slate-300 px-3 py-2"
-        >
-          {Object.entries(ROLES_BASE).map(([codigo, rol]) => (
-            <option key={codigo} value={codigo}>
-              {rol.nombre}
-            </option>
-          ))}
-        </select>
-      </label>
-      <Boton type="submit" disabled={pendiente}>
-        {pendiente ? 'Enviando…' : 'Enviar invitación'}
-      </Boton>
-    </form>
   );
 }

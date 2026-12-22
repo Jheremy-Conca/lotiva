@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PERMISOS, ROLES_BASE, esPermiso } from './permisos.js';
+import { ETIQUETAS_PERMISOS, PERMISOS, ROLES_BASE, esPermiso } from './permisos.js';
 
 describe('permisos', () => {
   it('no tiene permisos repetidos', () => {
@@ -20,5 +20,11 @@ describe('permisos', () => {
   it('reconoce permisos válidos e inválidos', () => {
     expect(esPermiso('usuarios.ver')).toBe(true);
     expect(esPermiso('usuarios.borrar')).toBe(false);
+  });
+});
+
+describe('ETIQUETAS_PERMISOS', () => {
+  it('cada permiso tiene un nombre en español para la pantalla', () => {
+    expect(Object.keys(ETIQUETAS_PERMISOS).sort()).toEqual([...PERMISOS].sort());
   });
 });
