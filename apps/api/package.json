@@ -6,7 +6,7 @@
   "scripts": {
     "postinstall": "prisma generate",
     "build": "prisma generate && tsc -p tsconfig.build.json",
-    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput & node --watch-path=dist --env-file-if-exists=../../.env dist/main.js",
+    "dev": "prisma generate && node ../../scripts/desarrollar.mjs dist/main.js",
     "start": "node dist/main.js",
     "typecheck": "prisma generate && tsc --noEmit",
     "lint": "eslint . --max-warnings=0",
