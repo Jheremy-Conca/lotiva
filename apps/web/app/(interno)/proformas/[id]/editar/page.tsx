@@ -47,8 +47,8 @@ export default async function EditarProforma({ params }: { params: Promise<{ id:
         <Encabezado titulo={`Editar proforma ${proforma.numero}`} />
         <Vacio titulo="Esta proforma no se puede editar">
           <p className="mb-3">
-            Solo se edita un borrador, y solo quien lo creó o quien tiene permiso para editar
-            proformas de otros vendedores.
+            Una proforma anulada, enviada o aceptada ya no se edita. Las demás las edita quien la
+            creó o quien tiene permiso para editar proformas de otros vendedores.
           </p>
           <Button variant="outline" asChild>
             <Link href={`/proformas/${proforma.id}`}>Ver la proforma</Link>

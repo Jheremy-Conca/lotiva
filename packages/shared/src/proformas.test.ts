@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ESTADOS_ANULABLES,
+  ESTADOS_EDITABLES,
+  anulacionProformaSchema,
+  aprobacionProformaSchema,
   cambioConfiguracionProformasSchema,
   datosProformaSchema,
   diaEnLima,
   numeroProforma,
+  rechazoProformaSchema,
   sumarDias,
 } from './proformas.js';
 
@@ -133,5 +138,28 @@ describe('datos de una proforma', () => {
   it('vigencia de 0 a 365 días', () => {
     expect(datosProformaSchema.parse({ ...BASE, diasVigencia: '0' }).diasVigencia).toBe(0);
     expect(errores({ diasVigencia: '366' })).toEqual([['diasVigencia', 'No puede pasar de 365']]);
+  });
+});
+
+describe('aprobar, rechazar y anular', () => {
+  const version = '2026-12-23T15:00:00.000Z';
+
+  it('aprobar pide la versión revisada', () => {
+    expect(aprobacionProformaSchema.safeParse({ actualizadoEn: version }).success).toBe(true);
+    expect(aprobacionProformaSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('rechazar y anular piden un motivo, sin espacios de sobra', () => {
+    expect(
+      rechazoProformaSchema.parse({ actualizadoEn: version, motivo: '  Precio bajo ' }),
+    ).toEqual({ actualizadoEn: version, motivo: 'Precio bajo' });
+    expect(anulacionProformaSchema.safeParse({ motivo: '  ' }).success).toBe(false);
+    expect(anulacionProformaSchema.safeParse({ motivo: 'x'.repeat(301) }).success).toBe(false);
+  });
+
+  it('se editan borrador, por aprobar, rechazada y aprobada; se anula todo menos lo anulado', () => {
+    expect([...ESTADOS_EDITABLES]).toEqual(['borrador', 'por_aprobar', 'rechazada', 'aprobada']);
+    expect(ESTADOS_ANULABLES).not.toContain('anulada');
+    expect(ESTADOS_ANULABLES).toContain('aprobada');
   });
 });

@@ -1,4 +1,5 @@
-// Proformas: crear, editar, listar y precio sugerido (paso 3, tarea 3d), con PostgreSQL real.
+// Proformas: crear, editar, listar, precio sugerido (tarea 3d) y aprobar, rechazar y anular
+// (tarea 3e), con PostgreSQL real.
 import {
   diaEnLima,
   precioSugeridoSchema,
@@ -75,6 +76,42 @@ const sugerido = async (quien: string, consulta: Record<string, string>) => {
   );
   expect(estado, JSON.stringify(cuerpo)).toBe(200);
   return precioSugeridoSchema.parse(cuerpo);
+};
+
+/** Marca proformas como aprobadas o anuladas directo en la base, para preparar una prueba. */
+const marcarAprobadas = (ids: string[]) =>
+  admin.proforma.updateMany({
+    where: { id: { in: ids } },
+    data: { estado: 'aprobada', revisadaPorId: IDS.elena, revisadaEn: new Date() },
+  });
+const marcarAnulada = (idProforma: string) =>
+  admin.proforma.update({
+    where: { id: idProforma },
+    data: {
+      estado: 'anulada',
+      anuladaPorId: IDS.elena,
+      anuladaEn: new Date(),
+      motivoAnulacion: 'Preparación de la prueba',
+    },
+  });
+
+/** Enviar a aprobación, aprobar, rechazar o anular. */
+const accion = (
+  quien: string,
+  idProforma: string,
+  nombre: 'enviar' | 'aprobar' | 'rechazar' | 'anular',
+  cuerpo: unknown = {},
+) => prueba.pedir(`/proformas/${idProforma}/${nombre}`, { usuario: quien, metodo: 'POST', cuerpo });
+
+const accionBien = async (
+  quien: string,
+  idProforma: string,
+  nombre: 'enviar' | 'aprobar' | 'rechazar' | 'anular',
+  cuerpo: unknown = {},
+) => {
+  const { estado, cuerpo: respuesta } = await accion(quien, idProforma, nombre, cuerpo);
+  expect(estado, JSON.stringify(respuesta)).toBe(200);
+  return proformaSchema.parse(respuesta);
 };
 
 const listar = async (quien: string, filtro: Record<string, string> = {}) => {
@@ -330,6 +367,8 @@ describe('Crear proformas', () => {
       autor: { id: IDS.vale },
       objetivo: 'PF01-00000001 Cliente Ficticio Uno S.A.C.',
       detalle: [
+        // Desde la tarea 3e la auditoría también guarda el estado.
+        'Estado: Borrador',
         'Cliente: 20999999995 Cliente Ficticio Uno S.A.C.',
         'Moneda: PEN',
         'Días de vigencia: 7',
@@ -436,12 +475,17 @@ describe('Editar proformas', () => {
     expect(proformaSchema.parse(cuerpo).vendedor.id).toBe(IDS.vale);
   });
 
-  it('una proforma que ya no es borrador no se edita', async () => {
-    const creada = await crearBien(IDS.vale);
-    await admin.proforma.update({ where: { id: creada.id }, data: { estado: 'aprobada' } });
-    const { estado, cuerpo } = await editar(IDS.ximena, creada.id, DATOS);
-    expect(estado).toBe(409);
-    expect(JSON.stringify(cuerpo)).toContain('ya no se puede editar');
+  it('una proforma anulada o enviada ya no se edita', async () => {
+    const anulada = await crearBien(IDS.vale);
+    await marcarAnulada(anulada.id);
+    const enviada = await crearBien(IDS.vale);
+    await marcarAprobadas([enviada.id]);
+    await admin.proforma.update({ where: { id: enviada.id }, data: { estado: 'enviada' } });
+    for (const proforma of [anulada, enviada]) {
+      const { estado, cuerpo } = await editar(IDS.ximena, proforma.id, DATOS);
+      expect(estado).toBe(409);
+      expect(JSON.stringify(cuerpo)).toContain('ya no se puede editar');
+    }
   });
 });
 
@@ -449,7 +493,7 @@ describe('Listado', () => {
   it('busca por número, cliente o documento y filtra por estado, vendedor y fecha', async () => {
     const primera = await crearBien(IDS.vale);
     await crearBien(IDS.vico, { ...DATOS, clienteId: IDS.clienteX2 });
-    await admin.proforma.update({ where: { id: primera.id }, data: { estado: 'aprobada' } });
+    await marcarAprobadas([primera.id]);
     const hoy = diaEnLima(new Date());
 
     const todas = await listar(IDS.lola);
@@ -525,10 +569,7 @@ describe('Precio sugerido', () => {
       conPrecio('2', { moneda: 'USD', tipoCambio: '3.7' }),
     );
     const otroCliente = await crearBien(IDS.vale, conPrecio('3', { clienteId: IDS.clienteX2 }));
-    await admin.proforma.updateMany({
-      where: { id: { in: [aprobada.id, otraAprobada.id, enDolares.id, otroCliente.id] } },
-      data: { estado: 'aprobada' },
-    });
+    await marcarAprobadas([aprobada.id, otraAprobada.id, enDolares.id, otroCliente.id]);
 
     expect(await sugerido(IDS.vale, consulta(IDS.kilos))).toEqual({
       origen: 'ultima_proforma',
@@ -541,7 +582,7 @@ describe('Precio sugerido', () => {
       precio: '2',
     });
     // Enviada y aceptada también cuentan; anulada no.
-    await admin.proforma.update({ where: { id: otraAprobada.id }, data: { estado: 'anulada' } });
+    await marcarAnulada(otraAprobada.id);
     expect(await sugerido(IDS.vale, consulta(IDS.kilos))).toMatchObject({ precio: '40' });
   });
 
@@ -559,6 +600,201 @@ describe('Precio sugerido', () => {
   });
 });
 
+describe('Aprobar, rechazar y anular', () => {
+  const textoAuditoria = async (idProforma: string) =>
+    (
+      await admin.auditoria.findMany({
+        where: { entidadId: idProforma, accion: 'cambiar_estado_proforma' },
+        orderBy: { fecha: 'asc' },
+        select: { usuarioId: true, valorAnterior: true, valorNuevo: true },
+      })
+    ).map((fila) => ({ ...fila }));
+
+  it('el Vendedor la envía, el Encargado la aprueba y queda en la auditoría', async () => {
+    const creada = await crearBien(IDS.vale);
+    const enviada = await accionBien(IDS.vale, creada.id, 'enviar');
+    expect(enviada.estado).toBe('por_aprobar');
+    expect(enviada.revision).toBeNull();
+
+    const aprobada = await accionBien(IDS.elena, creada.id, 'aprobar', {
+      actualizadoEn: enviada.actualizadoEn,
+    });
+    expect(aprobada).toMatchObject({
+      estado: 'aprobada',
+      revision: { por: { id: IDS.elena, nombre: 'Elena Prueba' }, motivo: null },
+      anulacion: null,
+      total: '2277.40',
+    });
+    expect(await textoAuditoria(creada.id)).toEqual([
+      {
+        usuarioId: IDS.vale,
+        valorAnterior: { estado: 'Borrador' },
+        valorNuevo: { estado: 'Por aprobar' },
+      },
+      {
+        usuarioId: IDS.elena,
+        valorAnterior: { estado: 'Por aprobar' },
+        valorNuevo: { estado: 'Aprobada' },
+      },
+    ]);
+  });
+
+  it('nadie aprueba ni rechaza su propia proforma; otro con permiso sí', async () => {
+    const creada = await crearBien(IDS.elena);
+    const enviada = await accionBien(IDS.elena, creada.id, 'enviar');
+    const version = { actualizadoEn: enviada.actualizadoEn };
+    for (const nombre of ['aprobar', 'rechazar'] as const) {
+      const { estado, cuerpo } = await accion(IDS.elena, creada.id, nombre, {
+        ...version,
+        motivo: 'Me equivoqué',
+      });
+      expect(estado).toBe(403);
+      expect(JSON.stringify(cuerpo)).toContain('tu propia proforma');
+    }
+    expect((await accionBien(IDS.ximena, creada.id, 'aprobar', version)).estado).toBe('aprobada');
+  });
+
+  it('el Vendedor no aprueba ni anula; Solo lectura y otro vendedor no la envían', async () => {
+    const creada = await crearBien(IDS.vale);
+    expect((await accion(IDS.lola, creada.id, 'enviar')).estado).toBe(403);
+    const deOtro = await accion(IDS.vico, creada.id, 'enviar');
+    expect(deOtro.estado).toBe(403);
+    expect(JSON.stringify(deOtro.cuerpo)).toContain('tus propias proformas');
+    // El Encargado puede enviar la de otro vendedor (tiene "editar proformas de otros").
+    const enviada = await accionBien(IDS.elena, creada.id, 'enviar');
+    const version = { actualizadoEn: enviada.actualizadoEn };
+    expect((await accion(IDS.vico, creada.id, 'aprobar', version)).estado).toBe(403);
+    expect((await accion(IDS.vico, creada.id, 'anular', { motivo: 'No va' })).estado).toBe(403);
+    expect((await accion(IDS.vale, creada.id, 'anular', { motivo: 'No va' })).estado).toBe(403);
+  });
+
+  it('solo se aprueba lo que está por aprobar, y solo se envía un borrador', async () => {
+    const creada = await crearBien(IDS.vale);
+    const aprobarBorrador = await accion(IDS.elena, creada.id, 'aprobar', {
+      actualizadoEn: creada.actualizadoEn,
+    });
+    expect(aprobarBorrador.estado).toBe(409);
+    expect(JSON.stringify(aprobarBorrador.cuerpo)).toContain('no está por aprobar');
+    await accionBien(IDS.vale, creada.id, 'enviar');
+    const otraVez = await accion(IDS.vale, creada.id, 'enviar');
+    expect(otraVez.estado).toBe(409);
+    expect(JSON.stringify(otraVez.cuerpo)).toContain('Solo se envía un borrador');
+  });
+
+  it('no aprueba una versión vieja: si cambió mientras la revisaba, hay que volver a verla', async () => {
+    const creada = await crearBien(IDS.vale);
+    const enviada = await accionBien(IDS.vale, creada.id, 'enviar');
+    const vista = enviada.actualizadoEn;
+    // El vendedor cambia la cantidad mientras el Encargado la revisa.
+    const { estado } = await editar(IDS.vale, creada.id, {
+      ...DATOS,
+      lineas: [{ productoId: IDS.kilos, cantidad: '99', precio: '42' }],
+    });
+    expect(estado).toBe(200);
+    const vieja = await accion(IDS.elena, creada.id, 'aprobar', { actualizadoEn: vista });
+    expect(vieja.estado).toBe(409);
+    expect(JSON.stringify(vieja.cuerpo)).toContain('cambió mientras la revisabas');
+    const sinVersion = await accion(IDS.elena, creada.id, 'aprobar', {});
+    expect(sinVersion.estado).toBe(400);
+  });
+
+  it('dos aprobaciones a la vez: solo una pasa', async () => {
+    const creada = await crearBien(IDS.vale);
+    const enviada = await accionBien(IDS.vale, creada.id, 'enviar');
+    const version = { actualizadoEn: enviada.actualizadoEn };
+    const resultados = await Promise.all([
+      accion(IDS.elena, creada.id, 'aprobar', version),
+      accion(IDS.ximena, creada.id, 'aprobar', version),
+    ]);
+    expect(resultados.map((r) => r.estado).sort()).toEqual([200, 409]);
+  });
+
+  it('rechazar pide motivo; al corregirla vuelve a Por aprobar sin la revisión anterior', async () => {
+    const creada = await crearBien(IDS.vale);
+    const enviada = await accionBien(IDS.vale, creada.id, 'enviar');
+    const version = { actualizadoEn: enviada.actualizadoEn };
+    expect((await accion(IDS.elena, creada.id, 'rechazar', version)).estado).toBe(400);
+    const rechazada = await accionBien(IDS.elena, creada.id, 'rechazar', {
+      ...version,
+      motivo: '  El precio está muy bajo ',
+    });
+    expect(rechazada).toMatchObject({
+      estado: 'rechazada',
+      revision: { por: { id: IDS.elena }, motivo: 'El precio está muy bajo' },
+    });
+    expect((await textoAuditoria(creada.id)).at(-1)).toEqual({
+      usuarioId: IDS.elena,
+      valorAnterior: { estado: 'Por aprobar' },
+      valorNuevo: { estado: 'Rechazada', motivo: 'El precio está muy bajo' },
+    });
+
+    const { estado, cuerpo } = await editar(IDS.vale, creada.id, {
+      ...DATOS,
+      lineas: [{ productoId: IDS.kilos, cantidad: '15', precio: '45' }],
+    });
+    expect(estado).toBe(200);
+    expect(proformaSchema.parse(cuerpo)).toMatchObject({ estado: 'por_aprobar', revision: null });
+  });
+
+  it('editar una aprobada la devuelve a Por aprobar y deja de ser precio de referencia', async () => {
+    const creada = await crearBien(IDS.vale, {
+      ...DATOS,
+      lineas: [{ productoId: IDS.kilos, cantidad: '1', precio: '40' }],
+    });
+    const enviada = await accionBien(IDS.vale, creada.id, 'enviar');
+    await accionBien(IDS.elena, creada.id, 'aprobar', { actualizadoEn: enviada.actualizadoEn });
+    const consulta = { clienteId: IDS.clienteX, productoId: IDS.kilos, moneda: 'PEN' };
+    expect(await sugerido(IDS.vale, consulta)).toMatchObject({ precio: '40' });
+
+    const { estado, cuerpo } = await editar(IDS.vale, creada.id, {
+      ...DATOS,
+      lineas: [{ productoId: IDS.kilos, cantidad: '1', precio: '38' }],
+    });
+    expect(estado).toBe(200);
+    expect(proformaSchema.parse(cuerpo)).toMatchObject({ estado: 'por_aprobar', revision: null });
+    expect(await sugerido(IDS.vale, consulta)).toEqual({ origen: 'ninguno' });
+    const edicion = await admin.auditoria.findFirst({
+      where: { entidadId: creada.id, accion: 'editar_proforma' },
+      select: { valorAnterior: true, valorNuevo: true },
+    });
+    expect(edicion?.valorAnterior).toMatchObject({ estado: 'Aprobada' });
+    expect(edicion?.valorNuevo).toMatchObject({ estado: 'Por aprobar' });
+  });
+
+  it('el Encargado anula con motivo; anulada no se envía, no se edita ni se anula otra vez', async () => {
+    const creada = await crearBien(IDS.vale);
+    expect((await accion(IDS.elena, creada.id, 'anular', { motivo: '' })).estado).toBe(400);
+    const anulada = await accionBien(IDS.elena, creada.id, 'anular', {
+      motivo: 'El cliente ya no lo necesita',
+    });
+    expect(anulada).toMatchObject({
+      estado: 'anulada',
+      anulacion: { por: { id: IDS.elena }, motivo: 'El cliente ya no lo necesita' },
+    });
+    expect((await accion(IDS.elena, creada.id, 'anular', { motivo: 'Otra vez' })).estado).toBe(409);
+    expect((await accion(IDS.vale, creada.id, 'enviar')).estado).toBe(409);
+    expect((await editar(IDS.vale, creada.id, DATOS)).estado).toBe(409);
+    expect((await textoAuditoria(creada.id)).at(-1)).toEqual({
+      usuarioId: IDS.elena,
+      valorAnterior: { estado: 'Borrador' },
+      valorNuevo: { estado: 'Anulada', motivo: 'El cliente ya no lo necesita' },
+    });
+  });
+
+  it('en la base: quien la creó no puede figurar como quien la aprobó', async () => {
+    const creada = await crearBien(IDS.vale);
+    await expect(
+      admin.proforma.update({
+        where: { id: creada.id },
+        data: { estado: 'aprobada', revisadaPorId: IDS.vale, revisadaEn: new Date() },
+      }),
+    ).rejects.toThrow(/proformas_revisor_distinto/);
+    await expect(
+      admin.proforma.update({ where: { id: creada.id }, data: { estado: 'anulada' } }),
+    ).rejects.toThrow(/proformas_anulacion/);
+  });
+});
+
 describe('Aislamiento entre empresas', () => {
   it('Y no ve, no abre ni edita las proformas de X', async () => {
     const deX = await crearBien(IDS.vale);
@@ -567,6 +803,11 @@ describe('Aislamiento entre empresas', () => {
     expect((await editar(IDS.yago, deX.id, { ...DATOS, clienteId: IDS.clienteY })).estado).toBe(
       404,
     );
+    expect((await accion(IDS.yago, deX.id, 'enviar')).estado).toBe(404);
+    expect(
+      (await accion(IDS.yago, deX.id, 'aprobar', { actualizadoEn: deX.actualizadoEn })).estado,
+    ).toBe(404);
+    expect((await accion(IDS.yago, deX.id, 'anular', { motivo: 'No es mía' })).estado).toBe(404);
   });
 
   it('en la base (RLS): la API de Y no lee ni cambia proformas ni líneas de X', async () => {

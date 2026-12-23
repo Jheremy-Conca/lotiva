@@ -7,8 +7,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  ESTADOS_ANULABLES,
   ESTADOS_CON_PRECIO_DE_REFERENCIA,
   ESTADOS_EDITABLES,
+  ETIQUETAS_ESTADOS_PROFORMA,
   NUMERO_PROFORMA_MAXIMO,
   PROFORMAS_POR_PAGINA,
   diaEnLima,
@@ -76,6 +78,12 @@ const CAMPOS_PROFORMA = {
   gravado: true,
   igv: true,
   total: true,
+  revisadaPor: { select: { id: true, nombre: true } },
+  revisadaEn: true,
+  motivoRechazo: true,
+  anuladaPor: { select: { id: true, nombre: true } },
+  anuladaEn: true,
+  motivoAnulacion: true,
   actualizadoEn: true,
   lineas: {
     select: {
@@ -125,14 +133,34 @@ function aProforma(fila: FilaProforma): Proforma {
     gravado: importe(fila.gravado),
     igv: importe(fila.igv),
     total: importe(fila.total),
+    revision:
+      fila.revisadaPor && fila.revisadaEn
+        ? {
+            por: fila.revisadaPor,
+            en: fila.revisadaEn.toISOString(),
+            motivo: fila.motivoRechazo,
+          }
+        : null,
+    anulacion:
+      fila.anuladaPor && fila.anuladaEn && fila.motivoAnulacion
+        ? {
+            por: fila.anuladaPor,
+            en: fila.anuladaEn.toISOString(),
+            motivo: fila.motivoAnulacion,
+          }
+        : null,
     actualizadoEn: fila.actualizadoEn.toISOString(),
   };
 }
+
+/** Sin revisión: al editar, una proforma revisada necesita otra aprobación. */
+const SIN_REVISION = { revisadaPorId: null, revisadaEn: null, motivoRechazo: null } as const;
 
 /** Cómo queda la proforma en la auditoría, en textos. */
 function fotoAuditoria(proforma: Proforma) {
   return {
     numero: proforma.numero,
+    estado: ETIQUETAS_ESTADOS_PROFORMA[proforma.estado],
     cliente: `${proforma.cliente.numeroDocumento} ${proforma.cliente.nombre}`,
     moneda: proforma.moneda,
     tipoCambio: proforma.tipoCambio,
@@ -288,26 +316,25 @@ export class ProformasService {
   }
 
   /**
-   * Edita una proforma en borrador. El vendedor solo edita las suyas; quien tiene
-   * "proformas.editar", también las de otros.
+   * Edita una proforma. El vendedor solo edita las suyas; quien tiene
+   * "proformas.editar", también las de otros. Un borrador sigue en borrador; una
+   * proforma por aprobar, rechazada o aprobada vuelve a "Por aprobar".
    */
   async editar(sesion: SesionValidada, id: string, datos: DatosProforma): Promise<Proforma> {
     const contexto = contextoEmpresa(sesion);
     return this.bd.enEmpresa(contexto, async (tx) => {
       const actual = aProforma(await this.buscar(tx, id, true));
-      if (
-        actual.vendedor.id !== contexto.usuarioId &&
-        !sesion.permisos.includes('proformas.editar')
-      ) {
-        throw new ForbiddenException('Solo puedes editar tus propias proformas');
-      }
+      this.exigirDuenoOPermiso(sesion, actual, 'editar');
       if (!ESTADOS_EDITABLES.includes(actual.estado)) {
         throw new ConflictException('Esta proforma ya no se puede editar');
       }
       const armado = await this.armar(tx, datos, actual.tasaIgv);
       await tx.proforma.update({
         where: { id },
-        data: this.columnas(datos, armado, actual.fechaEmision),
+        data: {
+          ...this.columnas(datos, armado, actual.fechaEmision),
+          ...(actual.estado === 'borrador' ? {} : { estado: 'por_aprobar', ...SIN_REVISION }),
+        },
         select: { id: true },
       });
       await tx.proformaLinea.deleteMany({
@@ -320,6 +347,63 @@ export class ProformasService {
         await this.auditar(tx, contexto, id, 'editar_proforma', anterior, nuevo);
       }
       return proforma;
+    });
+  }
+
+  /** Borrador → Por aprobar. Lo hace el dueño o quien edita proformas de otros. */
+  async enviar(sesion: SesionValidada, id: string): Promise<Proforma> {
+    return this.cambiarEstado(sesion, id, (actual) => {
+      this.exigirDuenoOPermiso(sesion, actual, 'enviar');
+      if (actual.estado !== 'borrador') {
+        throw new ConflictException('Solo se envía un borrador a aprobación');
+      }
+      return { estado: 'por_aprobar' };
+    });
+  }
+
+  /** Por aprobar → Aprobada. Nunca por quien la creó, y solo la versión que se revisó. */
+  async aprobar(sesion: SesionValidada, id: string, version: string): Promise<Proforma> {
+    return this.cambiarEstado(sesion, id, (actual, contexto) => {
+      this.exigirRevisable(actual, contexto, version);
+      return {
+        estado: 'aprobada',
+        revisadaPorId: contexto.usuarioId,
+        revisadaEn: new Date(),
+        motivoRechazo: null,
+      };
+    });
+  }
+
+  /** Por aprobar → Rechazada, con motivo. El vendedor la corrige y vuelve a Por aprobar. */
+  async rechazar(
+    sesion: SesionValidada,
+    id: string,
+    version: string,
+    motivo: string,
+  ): Promise<Proforma> {
+    return this.cambiarEstado(sesion, id, (actual, contexto) => {
+      this.exigirRevisable(actual, contexto, version);
+      return {
+        estado: 'rechazada',
+        revisadaPorId: contexto.usuarioId,
+        revisadaEn: new Date(),
+        motivoRechazo: motivo,
+      };
+    });
+  }
+
+  /** Anula con motivo. No se deshace. */
+  async anular(sesion: SesionValidada, id: string, motivo: string): Promise<Proforma> {
+    return this.cambiarEstado(sesion, id, (actual, contexto) => {
+      if (!ESTADOS_ANULABLES.includes(actual.estado)) {
+        throw new ConflictException('Esta proforma ya está anulada');
+      }
+      return {
+        estado: 'anulada',
+        anuladaPorId: contexto.usuarioId,
+        anuladaEn: new Date(),
+        motivoAnulacion: motivo,
+      };
     });
   }
 
@@ -493,7 +577,7 @@ export class ProformasService {
     tx: Transaccion,
     contexto: ContextoSesion,
     id: string,
-    accion: 'crear_proforma' | 'editar_proforma',
+    accion: 'crear_proforma' | 'editar_proforma' | 'cambiar_estado_proforma',
     anterior: Prisma.InputJsonValue | null,
     nuevo: Prisma.InputJsonValue,
   ): Promise<void> {
@@ -508,6 +592,71 @@ export class ProformasService {
       },
       select: { id: true },
     });
+  }
+
+  /**
+   * Cambia el estado con la fila bloqueada: dos personas a la vez no pueden aprobar,
+   * rechazar o anular la misma proforma. Deja el cambio en la auditoría.
+   */
+  private async cambiarEstado(
+    sesion: SesionValidada,
+    id: string,
+    cambio: (
+      actual: Proforma,
+      contexto: ContextoSesion,
+    ) => Omit<Prisma.ProformaUncheckedUpdateInput, 'estado'> & { estado: EstadoProforma },
+  ): Promise<Proforma> {
+    const contexto = contextoEmpresa(sesion);
+    return this.bd.enEmpresa(contexto, async (tx) => {
+      const actual = aProforma(await this.buscar(tx, id, true));
+      const datos = cambio(actual, contexto);
+      await tx.proforma.update({ where: { id }, data: datos, select: { id: true } });
+      const proforma = aProforma(await this.buscar(tx, id));
+      const motivo = proforma.anulacion?.motivo ?? proforma.revision?.motivo ?? null;
+      await this.auditar(
+        tx,
+        contexto,
+        id,
+        'cambiar_estado_proforma',
+        { estado: ETIQUETAS_ESTADOS_PROFORMA[actual.estado] },
+        {
+          estado: ETIQUETAS_ESTADOS_PROFORMA[datos.estado],
+          ...(datos.estado === 'rechazada' || datos.estado === 'anulada' ? { motivo } : {}),
+        },
+      );
+      return proforma;
+    });
+  }
+
+  /** El vendedor solo trabaja sus proformas; quien tiene "proformas.editar", también las de otros. */
+  private exigirDuenoOPermiso(
+    sesion: SesionValidada,
+    proforma: Proforma,
+    accion: 'editar' | 'enviar',
+  ): void {
+    if (
+      proforma.vendedor.id !== sesion.usuario.id &&
+      !sesion.permisos.includes('proformas.editar')
+    ) {
+      throw new ForbiddenException(`Solo puedes ${accion} tus propias proformas`);
+    }
+  }
+
+  /** Para aprobar o rechazar: está por aprobar, no es propia y nadie la cambió después de verla. */
+  private exigirRevisable(proforma: Proforma, contexto: ContextoSesion, version: string): void {
+    if (proforma.vendedor.id === contexto.usuarioId) {
+      throw new ForbiddenException('No puedes aprobar ni rechazar tu propia proforma');
+    }
+    if (proforma.estado !== 'por_aprobar') {
+      throw new ConflictException(
+        `Esta proforma no está por aprobar: está ${ETIQUETAS_ESTADOS_PROFORMA[proforma.estado].toLowerCase()}`,
+      );
+    }
+    if (new Date(version).getTime() !== new Date(proforma.actualizadoEn).getTime()) {
+      throw new ConflictException(
+        'La proforma cambió mientras la revisabas: vuelve a abrirla antes de decidir',
+      );
+    }
   }
 
   /** Busca la proforma en la empresa actual. Con `bloquear`, la reserva hasta terminar. */

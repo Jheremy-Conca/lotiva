@@ -57,10 +57,12 @@ model Usuario {
   creadoEn        DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn   DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  empresaActiva Empresa?      @relation("EmpresaActiva", fields: [empresaActivaId], references: [id])
-  membresias    Membresia[]
-  auditoria     Auditoria[]
-  importaciones Importacion[]
+  empresaActiva      Empresa?      @relation("EmpresaActiva", fields: [empresaActivaId], references: [id])
+  membresias         Membresia[]
+  auditoria          Auditoria[]
+  importaciones      Importacion[]
+  proformasRevisadas Proforma[]    @relation("ProformaRevisor")
+  proformasAnuladas  Proforma[]    @relation("ProformaAnulador")
 
   @@map("usuarios")
   @@schema("lotiva")
@@ -316,38 +318,48 @@ model ConfiguracionProformas {
 
 /// Proforma (cotización) a un cliente. Guarda copia de los datos usados. No se borra.
 model Proforma {
-  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  empresaId              String   @map("empresa_id") @db.Uuid
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId              String    @map("empresa_id") @db.Uuid
   serie                  String
   correlativo            Int
   /// Ver ESTADOS_PROFORMA en packages/shared.
-  estado                 String   @default("borrador")
-  clienteId              String   @map("cliente_id") @db.Uuid
-  clienteTipoDocumento   String   @map("cliente_tipo_documento")
-  clienteNumeroDocumento String   @map("cliente_numero_documento")
-  clienteNombre          String   @map("cliente_nombre")
-  clienteDireccion       String?  @map("cliente_direccion")
+  estado                 String    @default("borrador")
+  clienteId              String    @map("cliente_id") @db.Uuid
+  clienteTipoDocumento   String    @map("cliente_tipo_documento")
+  clienteNumeroDocumento String    @map("cliente_numero_documento")
+  clienteNombre          String    @map("cliente_nombre")
+  clienteDireccion       String?   @map("cliente_direccion")
   /// Quien la creó y la atiende.
-  vendedorId             String   @map("vendedor_id") @db.Uuid
+  vendedorId             String    @map("vendedor_id") @db.Uuid
   /// PEN o USD.
   moneda                 String
   /// Solo en dólares: soles por dólar, informativo.
-  tipoCambio             Decimal? @map("tipo_cambio") @db.Decimal(7, 3)
-  fechaEmision           DateTime @map("fecha_emision") @db.Date
-  diasVigencia           Int      @map("dias_vigencia")
-  fechaVencimiento       DateTime @map("fecha_vencimiento") @db.Date
-  condicionPago          String?  @map("condicion_pago")
-  tasaIgv                Decimal  @map("tasa_igv") @db.Decimal(5, 2)
-  gravado                Decimal  @db.Decimal(16, 2)
-  igv                    Decimal  @db.Decimal(16, 2)
-  total                  Decimal  @db.Decimal(16, 2)
-  creadoEn               DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn          DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  tipoCambio             Decimal?  @map("tipo_cambio") @db.Decimal(7, 3)
+  fechaEmision           DateTime  @map("fecha_emision") @db.Date
+  diasVigencia           Int       @map("dias_vigencia")
+  fechaVencimiento       DateTime  @map("fecha_vencimiento") @db.Date
+  condicionPago          String?   @map("condicion_pago")
+  tasaIgv                Decimal   @map("tasa_igv") @db.Decimal(5, 2)
+  gravado                Decimal   @db.Decimal(16, 2)
+  igv                    Decimal   @db.Decimal(16, 2)
+  total                  Decimal   @db.Decimal(16, 2)
+  /// Última aprobación o rechazo (nunca quien la creó). Se borra al editarla.
+  revisadaPorId          String?   @map("revisada_por_id") @db.Uuid
+  revisadaEn             DateTime? @map("revisada_en") @db.Timestamptz(3)
+  motivoRechazo          String?   @map("motivo_rechazo")
+  /// Anulación: no se deshace.
+  anuladaPorId           String?   @map("anulada_por_id") @db.Uuid
+  anuladaEn              DateTime? @map("anulada_en") @db.Timestamptz(3)
+  motivoAnulacion        String?   @map("motivo_anulacion")
+  creadoEn               DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn          DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  empresa  Empresa         @relation(fields: [empresaId], references: [id])
-  cliente  Cliente         @relation(fields: [empresaId, clienteId], references: [empresaId, id])
-  vendedor Membresia       @relation(fields: [empresaId, vendedorId], references: [empresaId, usuarioId])
-  lineas   ProformaLinea[]
+  empresa     Empresa         @relation(fields: [empresaId], references: [id])
+  cliente     Cliente         @relation(fields: [empresaId, clienteId], references: [empresaId, id])
+  vendedor    Membresia       @relation(fields: [empresaId, vendedorId], references: [empresaId, usuarioId])
+  revisadaPor Usuario?        @relation("ProformaRevisor", fields: [revisadaPorId], references: [id], onDelete: Restrict)
+  anuladaPor  Usuario?        @relation("ProformaAnulador", fields: [anuladaPorId], references: [id], onDelete: Restrict)
+  lineas      ProformaLinea[]
 
   @@unique([empresaId, serie, correlativo])
   @@unique([empresaId, id])

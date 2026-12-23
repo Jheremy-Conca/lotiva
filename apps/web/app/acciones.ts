@@ -27,6 +27,9 @@ import {
   cambioRolSchema,
   invitacionSchema,
   respuestaInvitacionSchema,
+  anulacionProformaSchema,
+  aprobacionProformaSchema,
+  rechazoProformaSchema,
   consultaPrecioSugeridoSchema,
   datosProformaSchema,
   precioSugeridoSchema,
@@ -540,4 +543,55 @@ export async function editarProforma(proformaId: string, datos: unknown): Promis
     cuerpo: validacion.data,
   });
   return resultadoProforma(respuesta, 'Cambios guardados: {numero}');
+}
+
+/** Enviar a aprobación, aprobar, rechazar o anular. La API revisa permisos y estado. */
+async function cambiarEstadoProforma(
+  proformaId: string,
+  accion: 'enviar' | 'aprobar' | 'rechazar' | 'anular',
+  cuerpo: unknown,
+  exito: string,
+): Promise<EstadoProforma> {
+  const id = idSchema.safeParse(proformaId);
+  if (!id.success) return errorDeValidacion(id.error);
+  const respuesta = await llamarApi(`/proformas/${id.data}/${accion}`, {
+    metodo: 'POST',
+    cuerpo,
+  });
+  return resultadoProforma(respuesta, exito);
+}
+
+export async function enviarProforma(proformaId: string): Promise<EstadoProforma> {
+  return cambiarEstadoProforma(proformaId, 'enviar', {}, 'Enviada a aprobación: {numero}');
+}
+
+export async function aprobarProforma(proformaId: string, datos: unknown): Promise<EstadoProforma> {
+  const validacion = aprobacionProformaSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  return cambiarEstadoProforma(
+    proformaId,
+    'aprobar',
+    validacion.data,
+    'Proforma aprobada: {numero}',
+  );
+}
+
+export async function rechazarProforma(
+  proformaId: string,
+  datos: unknown,
+): Promise<EstadoProforma> {
+  const validacion = rechazoProformaSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  return cambiarEstadoProforma(
+    proformaId,
+    'rechazar',
+    validacion.data,
+    'Proforma rechazada: {numero}',
+  );
+}
+
+export async function anularProforma(proformaId: string, datos: unknown): Promise<EstadoProforma> {
+  const validacion = anulacionProformaSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  return cambiarEstadoProforma(proformaId, 'anular', validacion.data, 'Proforma anulada: {numero}');
 }

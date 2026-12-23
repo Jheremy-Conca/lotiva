@@ -24,8 +24,14 @@ import { formatearDia } from '@/lib/formato';
 import { sesionDePagina } from '@/lib/sesion';
 import { Encabezado, Seccion, SinPermiso } from '../../../componentes/marco';
 import { Aviso } from '../../../componentes/ui';
+import { AccionesProforma } from '../acciones-proforma';
 import { EstadoProformaInsignia } from '../estado-proforma';
-import { puedeEditarProforma } from '../permisos-proforma';
+import {
+  puedeAnularProforma,
+  puedeEditarProforma,
+  puedeEnviarProforma,
+  puedeRevisarProforma,
+} from '../permisos-proforma';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -49,6 +55,13 @@ export default async function FichaProforma({ params }: { params: Promise<{ id: 
     );
   }
   const proforma = proformaSchema.parse(respuesta.cuerpo);
+  const permisos = {
+    enviar: puedeEnviarProforma(sesion, proforma),
+    revisar: puedeRevisarProforma(sesion, proforma),
+    anular: puedeAnularProforma(sesion, proforma),
+  };
+  const esperandoAprobacion =
+    proforma.estado === 'por_aprobar' && proforma.vendedor.id === sesion.usuario.id;
 
   return (
     <>
@@ -56,7 +69,7 @@ export default async function FichaProforma({ params }: { params: Promise<{ id: 
         <div className="flex items-center gap-3">
           <EstadoProformaInsignia estado={proforma.estado} />
           {puedeEditarProforma(sesion, proforma) && (
-            <Button asChild>
+            <Button variant="outline" asChild>
               <Link href={`/proformas/${proforma.id}/editar`}>
                 <Pencil />
                 Editar
@@ -65,6 +78,15 @@ export default async function FichaProforma({ params }: { params: Promise<{ id: 
           )}
         </div>
       </Encabezado>
+      {(permisos.enviar || permisos.revisar || permisos.anular) && (
+        <AccionesProforma
+          // Al cambiar de estado, se vuelve a montar con la proforma nueva.
+          key={proforma.actualizadoEn}
+          proforma={proforma}
+          permisos={permisos}
+        />
+      )}
+      <Historial proforma={proforma} esperandoAprobacion={esperandoAprobacion} />
       <Datos proforma={proforma} />
       <Lineas proforma={proforma} />
       <div>
@@ -72,6 +94,49 @@ export default async function FichaProforma({ params }: { params: Promise<{ id: 
           <Link href="/proformas">Volver a proformas</Link>
         </Button>
       </div>
+    </>
+  );
+}
+
+const formatoMomento = new Intl.DateTimeFormat('es-PE', {
+  timeZone: 'America/Lima',
+  dateStyle: 'short',
+  timeStyle: 'short',
+});
+
+/** Quién aprobó, rechazó o anuló, cuándo y por qué. */
+function Historial({
+  proforma,
+  esperandoAprobacion,
+}: {
+  proforma: Proforma;
+  esperandoAprobacion: boolean;
+}) {
+  const { revision, anulacion } = proforma;
+  const cuando = (momento: string) => formatoMomento.format(new Date(momento));
+  return (
+    <>
+      {anulacion && (
+        <Aviso tipo="error">
+          Anulada por {anulacion.por.nombre} el {cuando(anulacion.en)} · Motivo: {anulacion.motivo}
+        </Aviso>
+      )}
+      {revision && proforma.estado === 'rechazada' && (
+        <Aviso tipo="error">
+          Rechazada por {revision.por.nombre} el {cuando(revision.en)} · Motivo: {revision.motivo}.
+          Corrígela con Editar: al guardar vuelve a Por aprobar.
+        </Aviso>
+      )}
+      {revision && proforma.estado !== 'rechazada' && revision.motivo === null && (
+        <Aviso tipo="exito">
+          Aprobada por {revision.por.nombre} el {cuando(revision.en)}
+        </Aviso>
+      )}
+      {esperandoAprobacion && (
+        <p className="text-sm text-muted-foreground">
+          Enviada a aprobación. La aprueba otra persona con permiso para aprobar proformas.
+        </p>
+      )}
     </>
   );
 }
