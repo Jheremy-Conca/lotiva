@@ -19,5 +19,7 @@ export const ESPACIO_LOGOS = 'logos';
       },
     },
   ],
+  // El PDF de las proformas usa el logo.
+  exports: [AlmacenArchivos],
 })
 export class EmpresaModule {}

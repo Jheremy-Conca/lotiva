@@ -115,7 +115,8 @@ export function FormularioLogo({ tieneLogo }: { tieneLogo: boolean }) {
       <form onSubmit={subir} className="flex flex-wrap items-end gap-3">
         <div className="grid gap-2">
           <Label htmlFor="logo">
-            {tieneLogo ? 'Cambiar logo' : 'Subir logo'} (PNG, JPG o WebP, hasta 1 MB)
+            {tieneLogo ? 'Cambiar logo' : 'Subir logo'} (PNG, JPG o WebP, hasta 1 MB. Para el PDF
+            usa PNG o JPG)
           </Label>
           <Input
             ref={archivo}

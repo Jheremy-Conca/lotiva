@@ -178,6 +178,8 @@ export {
   ESTADOS_EDITABLES,
   ESTADOS_ANULABLES,
   LARGO_MOTIVO,
+  LARGO_TEXTO_ENCABEZADO,
+  LARGO_TEXTO_PIE,
   aprobacionProformaSchema,
   rechazoProformaSchema,
   anulacionProformaSchema,
@@ -211,3 +213,4 @@ export {
   type ProformaResumen,
   type RespuestaProformas,
 } from './proformas.js';
+export { montoEnLetras } from './letras.js';

@@ -148,3 +148,24 @@ Se entrega en dos partes: primero la API con sus pruebas (3d-1) y después las p
   quién y cuándo, y no se deshace. Una anulada no se edita ni se envía.
 - **Auditoría:** cada cambio de estado queda con el estado anterior, el nuevo y el motivo.
 - Los estados Enviada, Aceptada y Vencida quedan para más adelante.
+
+## PDF de la proforma (tarea 3f)
+
+- **Dónde se genera:** en la API, al momento de pedirlo, con la librería `pdfkit`. No se
+  guarda: siempre sale con los datos guardados en la proforma (cliente, descripción, precio
+  e impuestos copiados al emitirla), así que dos descargas dan lo mismo. No se usa el worker
+  porque una proforma tarda milisegundos y el vendedor la necesita al instante; el worker
+  queda para comprobantes electrónicos y correos.
+- **Quién lo ve:** quien tiene "Ver proformas", solo de su empresa.
+- **Marca de agua:** Borrador, Por aprobar y Rechazada salen con "… – NO VÁLIDA"; Anulada,
+  con "ANULADA". Aprobada sale limpia: es la que se envía al cliente.
+- **Diseño:** A4. Arriba, logo, razón social, RUC, dirección y un texto configurable; a la
+  derecha, una caja con "PROFORMA" y el número. Luego cliente, fechas, moneda, condición de
+  pago y vendedor; la tabla (código, descripción, unidad en palabras, cantidad, valor
+  unitario sin IGV y valor de venta); el total en letras, gravado, IGV y total; y un texto
+  de pie configurable (por ejemplo, cuentas bancarias). Con muchos productos sigue en
+  otras hojas repitiendo la cabecera de la tabla.
+- **Textos del PDF:** se configuran en Empresa → Proformas (encabezado hasta 200 caracteres,
+  pie hasta 1000). Quedan en la auditoría.
+- **Logo:** el PDF acepta PNG o JPG. Si el logo es WebP o no se puede leer, el PDF sale sin
+  logo en lugar de fallar.

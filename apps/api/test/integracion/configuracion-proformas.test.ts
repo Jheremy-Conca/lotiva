@@ -22,6 +22,9 @@ const INICIAL = {
   tasaIgv: '18',
   diasVigencia: 0,
   condicionesPago: [],
+  // Textos del PDF (tarea 3f): sin configurar, vacíos.
+  textoEncabezado: null,
+  textoPie: null,
 };
 
 const CAMBIO = {
@@ -30,6 +33,8 @@ const CAMBIO = {
   tasaIgv: '18',
   diasVigencia: 7,
   condicionesPago: ['Contado', 'Crédito 30 días'],
+  textoEncabezado: null,
+  textoPie: null,
 };
 
 let admin: PrismaClient;

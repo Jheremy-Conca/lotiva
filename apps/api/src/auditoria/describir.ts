@@ -51,6 +51,8 @@ const CAMPOS_PROFORMAS: readonly [string, string][] = [
   ['tasaIgv', 'IGV'],
   ['diasVigencia', 'Días de vigencia'],
   ['condicionesPago', 'Condiciones de pago'],
+  ['textoEncabezado', 'Texto del encabezado del PDF'],
+  ['textoPie', 'Texto del pie del PDF'],
 ];
 
 const CAMPOS_PROFORMA: readonly [string, string][] = [

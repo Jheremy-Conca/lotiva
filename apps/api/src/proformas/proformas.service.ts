@@ -43,7 +43,13 @@ import {
 import { diferencias } from '../comun/diferencias.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { siguienteNumero } from '../productos/numeracion.js';
+import { AlmacenArchivos } from '../archivos/almacen-archivos.js';
 import { ConfiguracionProformasService, tipoNumeracion } from './configuracion.service.js';
+import { armarContenido } from './pdf/contenido.js';
+import { dibujarPdf } from './pdf/dibujar.js';
+
+/** Formatos de imagen que el PDF puede incluir. */
+const LOGOS_PARA_PDF = new Set(['image/png', 'image/jpeg']);
 
 type ConsultaPrecioSugerido = z.infer<typeof consultaPrecioSugeridoSchema>;
 
@@ -205,6 +211,7 @@ export class ProformasService {
     @Inject(BaseDatosService) private readonly bd: BaseDatosService,
     @Inject(ConfiguracionProformasService)
     private readonly configuracion: ConfiguracionProformasService,
+    @Inject(AlmacenArchivos) private readonly almacen: AlmacenArchivos,
   ) {}
 
   /** Proformas de la empresa, de la más reciente a la más antigua. */
@@ -277,6 +284,52 @@ export class ProformasService {
   async obtener(sesion: SesionValidada, id: string): Promise<Proforma> {
     const contexto = contextoEmpresa(sesion);
     return this.bd.enEmpresa(contexto, async (tx) => aProforma(await this.buscar(tx, id)));
+  }
+
+  /**
+   * PDF de la proforma, armado al momento (no se guarda). Lo ve quien puede ver
+   * proformas; si todavía no está aprobada o está anulada, lleva marca de agua.
+   */
+  async pdf(sesion: SesionValidada, id: string): Promise<{ nombre: string; datos: Buffer }> {
+    const contexto = contextoEmpresa(sesion);
+    const { proforma, empresa, configuracion } = await this.bd.enEmpresa(contexto, async (tx) => {
+      const proforma = aProforma(await this.buscar(tx, id));
+      const empresa = await tx.empresa.findUniqueOrThrow({
+        where: { id: contexto.empresaId },
+        select: {
+          razonSocial: true,
+          nombreComercial: true,
+          ruc: true,
+          direccion: true,
+          logoRuta: true,
+        },
+      });
+      const configuracion = await this.configuracion.leer(tx, contexto.empresaId);
+      return { proforma, empresa, configuracion };
+    });
+    const logo = empresa.logoRuta ? await this.leerLogo(empresa.logoRuta) : null;
+    const contenido = armarContenido(
+      proforma,
+      {
+        razonSocial: empresa.razonSocial,
+        nombreComercial: empresa.nombreComercial,
+        ruc: empresa.ruc,
+        direccion: empresa.direccion,
+        textoEncabezado: configuracion.textoEncabezado,
+      },
+      configuracion.textoPie,
+    );
+    return { nombre: `${proforma.numero}.pdf`, datos: await dibujarPdf(contenido, logo) };
+  }
+
+  /** Si el logo no se puede leer o es de otro formato, el PDF sale sin logo. */
+  private async leerLogo(ruta: string): Promise<Uint8Array | null> {
+    try {
+      const archivo = await this.almacen.descargar(ruta);
+      return archivo && LOGOS_PARA_PDF.has(archivo.tipo) ? archivo.datos : null;
+    } catch {
+      return null;
+    }
   }
 
   /** Crea un borrador con el siguiente número de la serie configurada. */

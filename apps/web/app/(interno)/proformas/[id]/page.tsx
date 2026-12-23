@@ -1,4 +1,5 @@
 import {
+  ESTADOS_CON_PRECIO_DE_REFERENCIA,
   ETIQUETAS_MONEDAS,
   formatearCantidad,
   formatearMonto,
@@ -6,7 +7,7 @@ import {
   proformaSchema,
   type Proforma,
 } from '@lotiva/shared';
-import { Pencil } from 'lucide-react';
+import { FileDown, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -68,6 +69,15 @@ export default async function FichaProforma({ params }: { params: Promise<{ id: 
       <Encabezado titulo={`Proforma ${proforma.numero}`} descripcion={proforma.cliente.nombre}>
         <div className="flex items-center gap-3">
           <EstadoProformaInsignia estado={proforma.estado} />
+          <Button variant="outline" asChild>
+            {/* Se abre en otra pestaña; desde ahí se descarga o se imprime. */}
+            <a href={`/proformas/${proforma.id}/pdf`} target="_blank" rel="noopener">
+              <FileDown />
+              {ESTADOS_CON_PRECIO_DE_REFERENCIA.includes(proforma.estado)
+                ? 'PDF'
+                : 'Vista previa PDF'}
+            </a>
+          </Button>
           {puedeEditarProforma(sesion, proforma) && (
             <Button variant="outline" asChild>
               <Link href={`/proformas/${proforma.id}/editar`}>

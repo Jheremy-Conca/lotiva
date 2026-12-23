@@ -2,6 +2,8 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  LARGO_TEXTO_ENCABEZADO,
+  LARGO_TEXTO_PIE,
   MAXIMO_CONDICIONES_PAGO,
   cambioConfiguracionProformasSchema,
   numeroProforma,
@@ -39,6 +41,8 @@ const valoresDe = (configuracion: ConfiguracionProformas): Entrada => ({
   tasaIgv: configuracion.tasaIgv,
   diasVigencia: String(configuracion.diasVigencia),
   condicionesPago: configuracion.condicionesPago.join('\n'),
+  textoEncabezado: configuracion.textoEncabezado ?? '',
+  textoPie: configuracion.textoPie ?? '',
 });
 
 export function FormularioProformas({ configuracion }: { configuracion: ConfiguracionProformas }) {
@@ -104,6 +108,32 @@ export function FormularioProformas({ configuracion }: { configuracion: Configur
         {errors.condicionesPago && (
           <p className="text-sm text-destructive">{errors.condicionesPago.message}</p>
         )}
+      </div>
+      <div className="mb-4 grid gap-2">
+        <Label htmlFor="textoEncabezado">Texto del encabezado del PDF (opcional)</Label>
+        <Textarea
+          id="textoEncabezado"
+          rows={2}
+          maxLength={LARGO_TEXTO_ENCABEZADO}
+          placeholder="A qué se dedica la empresa. Va debajo de su nombre."
+          aria-invalid={errors.textoEncabezado ? true : undefined}
+          {...formulario.register('textoEncabezado')}
+        />
+        {errors.textoEncabezado && (
+          <p className="text-sm text-destructive">{errors.textoEncabezado.message}</p>
+        )}
+      </div>
+      <div className="mb-4 grid gap-2">
+        <Label htmlFor="textoPie">Texto al pie del PDF (opcional)</Label>
+        <Textarea
+          id="textoPie"
+          rows={4}
+          maxLength={LARGO_TEXTO_PIE}
+          placeholder="Cuentas bancarias, observaciones o condiciones de venta."
+          aria-invalid={errors.textoPie ? true : undefined}
+          {...formulario.register('textoPie')}
+        />
+        {errors.textoPie && <p className="text-sm text-destructive">{errors.textoPie.message}</p>}
       </div>
       <Button type="submit" disabled={!isDirty || isSubmitting}>
         {isSubmitting ? 'Guardando…' : 'Guardar configuración'}
