@@ -35,7 +35,23 @@ describe('configuración de proformas', () => {
       tasaIgv: '18',
       diasVigencia: 0,
       condicionesPago: ['Contado', 'Crédito 30 días'],
+      // Textos del PDF (tarea 3f): si no se envían, quedan vacíos.
+      textoEncabezado: null,
+      textoPie: null,
     });
+  });
+
+  it('los textos del PDF se limpian; vacíos quedan sin texto y tienen un largo máximo', () => {
+    const textos = (textoEncabezado: unknown, textoPie: unknown) =>
+      cambioConfiguracionProformasSchema.safeParse({ ...VALIDA, textoEncabezado, textoPie });
+    expect(textos('  Insumos ficticios ', 'Cuenta 000\nCCI 000').data).toMatchObject({
+      textoEncabezado: 'Insumos ficticios',
+      textoPie: 'Cuenta 000\nCCI 000',
+    });
+    expect(textos('   ', '').data).toMatchObject({ textoEncabezado: null, textoPie: null });
+    expect(textos('a'.repeat(200), 'b'.repeat(1000)).success).toBe(true);
+    expect(textos('a'.repeat(201), null).success).toBe(false);
+    expect(textos(null, 'b'.repeat(1001)).success).toBe(false);
   });
 
   it('la serie tiene 4 letras o números', () => {

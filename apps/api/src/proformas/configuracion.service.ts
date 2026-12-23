@@ -21,6 +21,8 @@ function fotoAuditoria(configuracion: ConfiguracionProformas) {
     tasaIgv: `${configuracion.tasaIgv} %`,
     diasVigencia: String(configuracion.diasVigencia),
     condicionesPago: configuracion.condicionesPago.join('; '),
+    textoEncabezado: configuracion.textoEncabezado,
+    textoPie: configuracion.textoPie,
   };
 }
 
@@ -62,6 +64,8 @@ export class ConfiguracionProformasService {
         tasaIgv: cambio.tasaIgv,
         diasVigencia: cambio.diasVigencia,
         condicionesPago: cambio.condicionesPago,
+        textoEncabezado: cambio.textoEncabezado,
+        textoPie: cambio.textoPie,
       };
       await tx.configuracionProformas.upsert({
         where: { empresaId: contexto.empresaId },
@@ -96,7 +100,14 @@ export class ConfiguracionProformasService {
   async leer(tx: Transaccion, empresaId: string): Promise<ConfiguracionProformas> {
     const fila = await tx.configuracionProformas.findUnique({
       where: { empresaId },
-      select: { serie: true, tasaIgv: true, diasVigencia: true, condicionesPago: true },
+      select: {
+        serie: true,
+        tasaIgv: true,
+        diasVigencia: true,
+        condicionesPago: true,
+        textoEncabezado: true,
+        textoPie: true,
+      },
     });
     const serie = fila?.serie ?? CONFIGURACION_PROFORMAS_INICIAL.serie;
     const numeracion = await tx.numeracion.findUnique({
@@ -113,6 +124,8 @@ export class ConfiguracionProformasService {
       condicionesPago: fila?.condicionesPago ?? [
         ...CONFIGURACION_PROFORMAS_INICIAL.condicionesPago,
       ],
+      textoEncabezado: fila?.textoEncabezado ?? null,
+      textoPie: fila?.textoPie ?? null,
     };
   }
 }

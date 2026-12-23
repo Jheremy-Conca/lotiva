@@ -184,7 +184,9 @@ test('un vendedor ve las proformas de otros pero no las edita', async ({ page })
   await expect(page.getByText('Esa proforma no existe en esta empresa')).toBeVisible();
 });
 
-test('el vendedor envía, otra persona aprueba y luego la anula con motivo', async ({ page }) => {
+test('el vendedor envía, otra persona aprueba, descarga el PDF y luego la anula con motivo', async ({
+  page,
+}) => {
   // Admin Sur prepara cliente y producto (el vendedor no crea productos).
   await entrar(page, ADMIN_SUR);
   await usarEmpresa(page, 'Demo Sur');
@@ -205,6 +207,8 @@ test('el vendedor envía, otra persona aprueba y luego la anula con motivo', asy
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /^Proforma / })).toBeVisible();
   const ficha = page.url();
+  // Antes de aprobarla solo hay vista previa (con marca de agua).
+  await expect(page.getByRole('link', { name: 'Vista previa PDF' })).toBeVisible();
   await page.getByRole('button', { name: 'Enviar a aprobación' }).click();
   await expect(page.getByText('Enviada a aprobación. La aprueba otra persona')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Aprobar' })).toHaveCount(0);
@@ -221,6 +225,15 @@ test('el vendedor envía, otra persona aprueba y luego la anula con motivo', asy
   await page.getByRole('alertdialog').getByRole('button', { name: 'Sí, aprobar' }).click();
   await expect(avisoBreve(page, /^Proforma aprobada/)).toBeVisible();
   await expect(page.getByText('Aprobada por Admin Demo Sur')).toBeVisible();
+
+  // Aprobada: el PDF se abre en otra pestaña.
+  const enlacePdf = page.getByRole('link', { name: 'PDF', exact: true });
+  await expect(enlacePdf).toHaveAttribute('target', '_blank');
+  const pdf = await page.request.get((await enlacePdf.getAttribute('href')) ?? '');
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()['content-type']).toBe('application/pdf');
+  expect(pdf.headers()['content-disposition']).toMatch(/filename="[A-Z0-9]+-\d{8}\.pdf"/);
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
 
   await page.getByRole('button', { name: 'Anular' }).click();
   const dialogo = page.getByRole('alertdialog');

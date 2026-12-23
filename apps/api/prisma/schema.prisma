@@ -308,6 +308,9 @@ model ConfiguracionProformas {
   /// Días hasta el vencimiento. 0 = vence el mismo día.
   diasVigencia    Int      @map("dias_vigencia")
   condicionesPago String[] @map("condiciones_pago")
+  /// Textos del PDF: debajo del nombre de la empresa y al pie.
+  textoEncabezado String?  @map("texto_encabezado")
+  textoPie        String?  @map("texto_pie")
   actualizadoEn   DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   empresa Empresa @relation(fields: [empresaId], references: [id])

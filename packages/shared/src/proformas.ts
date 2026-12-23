@@ -13,6 +13,10 @@ export const NUMERO_PROFORMA_MAXIMO = 10 ** DIGITOS_NUMERO_PROFORMA - 1;
 export const MAXIMO_DIAS_VIGENCIA = 365;
 export const MAXIMO_CONDICIONES_PAGO = 20;
 export const LARGO_CONDICION_PAGO = 100;
+/** Texto corto debajo del nombre de la empresa en el PDF (a qué se dedica). */
+export const LARGO_TEXTO_ENCABEZADO = 200;
+/** Texto al pie del PDF: cuentas bancarias, observaciones, etc. */
+export const LARGO_TEXTO_PIE = 1000;
 
 /** Número completo de una proforma: "PF01", 27 → "PF01-00000027". */
 export function numeroProforma(serie: string, numero: number): string {
@@ -26,6 +30,8 @@ export const CONFIGURACION_PROFORMAS_INICIAL = {
   tasaIgv: '18',
   diasVigencia: 0,
   condicionesPago: [] as string[],
+  textoEncabezado: null as string | null,
+  textoPie: null as string | null,
 };
 
 export const configuracionProformasSchema = z.object({
@@ -36,6 +42,8 @@ export const configuracionProformasSchema = z.object({
   tasaIgv: z.string(),
   diasVigencia: z.number().int(),
   condicionesPago: z.array(z.string()),
+  textoEncabezado: z.string().nullable(),
+  textoPie: z.string().nullable(),
 });
 export type ConfiguracionProformas = z.infer<typeof configuracionProformasSchema>;
 
@@ -45,6 +53,18 @@ const enteroSchema = (nombre: string, minimo: number, maximo: number) =>
     .int(`${nombre[0]?.toUpperCase() ?? ''}${nombre.slice(1)} debe ser un número entero`)
     .min(minimo, `Debe ser al menos ${String(minimo)}`)
     .max(maximo, `No puede pasar de ${String(maximo)}`);
+
+/** Texto libre opcional: vacío queda sin texto. */
+const textoOpcional = (largo: number, nombre: string) =>
+  z.preprocess(
+    (valor) =>
+      valor === undefined || (typeof valor === 'string' && valor.trim() === '') ? null : valor,
+    z
+      .string()
+      .trim()
+      .max(largo, `${nombre} puede tener hasta ${String(largo)} caracteres`)
+      .nullable(),
+  );
 
 /** Lo que se puede cambiar en la configuración de proformas. */
 export const cambioConfiguracionProformasSchema = z.object({
@@ -72,6 +92,8 @@ export const cambioConfiguracionProformasSchema = z.object({
       (lista) => new Set(lista.map((c) => c.toLocaleLowerCase('es'))).size === lista.length,
       'Hay condiciones de pago repetidas',
     ),
+  textoEncabezado: textoOpcional(LARGO_TEXTO_ENCABEZADO, 'El texto del encabezado'),
+  textoPie: textoOpcional(LARGO_TEXTO_PIE, 'El texto del pie'),
 });
 export type CambioConfiguracionProformas = z.infer<typeof cambioConfiguracionProformasSchema>;
 

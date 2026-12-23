@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Put,
+  Query,
+  StreamableFile,
+} from '@nestjs/common';
 import {
   anulacionProformaSchema,
   aprobacionProformaSchema,
@@ -44,6 +55,17 @@ export class ProformasController {
   @RequierePermiso('proformas.ver')
   async obtener(@Sesion() sesion: SesionValidada, @Param('id') id: string): Promise<Proforma> {
     return this.proformas.obtener(sesion, validar(idSchema, id));
+  }
+
+  /** PDF para ver o descargar. Sin aprobar o anulada, lleva marca de agua. */
+  @Get(':id/pdf')
+  @RequierePermiso('proformas.ver')
+  async pdf(@Sesion() sesion: SesionValidada, @Param('id') id: string): Promise<StreamableFile> {
+    const { nombre, datos } = await this.proformas.pdf(sesion, validar(idSchema, id));
+    return new StreamableFile(datos, {
+      type: 'application/pdf',
+      disposition: `inline; filename="${nombre}"`,
+    });
   }
 
   @Post()

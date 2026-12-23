@@ -8,7 +8,7 @@ import {
   respuestaProformasSchema,
   sumarDias,
 } from '@lotiva/shared';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BaseDatosService } from '../../src/base-datos/base-datos.service.js';
 import type { PrismaClient } from '../../src/generated/prisma/client.js';
 import { crearEmpresaConRoles, iniciarAppPrueba, type AppPrueba } from './app-prueba.js';
@@ -792,6 +792,98 @@ describe('Aprobar, rechazar y anular', () => {
     await expect(
       admin.proforma.update({ where: { id: creada.id }, data: { estado: 'anulada' } }),
     ).rejects.toThrow(/proformas_anulacion/);
+  });
+});
+
+describe('PDF', () => {
+  // PNG de 1×1 píxel, como logo de prueba.
+  const PNG = Uint8Array.from(
+    Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  );
+  const pdf = async (quien: string, idProforma: string) => {
+    const respuesta = await prueba.pedir(`/proformas/${idProforma}/pdf`, { usuario: quien });
+    const texto =
+      respuesta.cuerpo instanceof Uint8Array
+        ? Buffer.from(respuesta.cuerpo).toString('latin1')
+        : JSON.stringify(respuesta.cuerpo);
+    return { ...respuesta, texto };
+  };
+  const paginas = (texto: string) => (texto.match(/\/Type \/Page\b(?!s)/g) ?? []).length;
+
+  afterEach(async () => {
+    await admin.empresa.update({ where: { id: IDS.empresaX }, data: { logoRuta: null } });
+  });
+
+  it('cualquiera que ve proformas descarga el PDF, con logo y textos de la empresa', async () => {
+    const configuracion = await prueba.pedir('/proformas/configuracion', {
+      usuario: IDS.ximena,
+      metodo: 'PUT',
+      cuerpo: {
+        serie: 'PF01',
+        siguienteNumero: 1,
+        tasaIgv: '18',
+        diasVigencia: 7,
+        condicionesPago: [],
+        textoEncabezado: '  Insumos ficticios para pruebas ',
+        textoPie: 'Cuenta ficticia 000-000000',
+      },
+    });
+    expect(configuracion.estado, JSON.stringify(configuracion.cuerpo)).toBe(200);
+    expect(configuracion.cuerpo).toMatchObject({
+      textoEncabezado: 'Insumos ficticios para pruebas',
+      textoPie: 'Cuenta ficticia 000-000000',
+    });
+    prueba.almacen.archivos.set('x/logo.png', { datos: PNG, tipo: 'image/png' });
+    await admin.empresa.update({ where: { id: IDS.empresaX }, data: { logoRuta: 'x/logo.png' } });
+
+    const creada = await crearBien(IDS.vale);
+    for (const quien of [IDS.vale, IDS.lola, IDS.elena]) {
+      const { estado, tipo, texto } = await pdf(quien, creada.id);
+      expect(estado).toBe(200);
+      expect(tipo).toBe('application/pdf');
+      expect(texto.startsWith('%PDF-')).toBe(true);
+      expect(texto).toContain('/Subtype /Image');
+      expect(paginas(texto)).toBe(1);
+    }
+  });
+
+  it('con cientos de productos sigue en más hojas; un logo que no se puede usar no lo impide', async () => {
+    prueba.almacen.archivos.set('x/logo.webp', {
+      datos: Uint8Array.from([1, 2, 3]),
+      tipo: 'image/webp',
+    });
+    await admin.empresa.update({ where: { id: IDS.empresaX }, data: { logoRuta: 'x/logo.webp' } });
+    const lineas = Array.from({ length: 150 }, (_, i) => ({
+      productoId: IDS.kilos,
+      cantidad: String(i + 1),
+      precio: '1.5',
+    }));
+    const creada = await crearBien(IDS.vale, { ...DATOS, lineas });
+    const { estado, texto } = await pdf(IDS.vale, creada.id);
+    expect(estado).toBe(200);
+    expect(texto).not.toContain('/Subtype /Image');
+    expect(paginas(texto)).toBeGreaterThan(2);
+  });
+
+  it('otra empresa no descarga el PDF; sin permiso de ver proformas, tampoco', async () => {
+    const creada = await crearBien(IDS.vale);
+    expect((await pdf(IDS.yago, creada.id)).estado).toBe(404);
+    const lectura = await admin.rol.findFirstOrThrow({
+      where: { empresaId: IDS.empresaX, codigo: 'solo_lectura' },
+    });
+    await admin.rolPermiso.delete({
+      where: { rolId_permiso: { rolId: lectura.id, permiso: 'proformas.ver' } },
+    });
+    try {
+      expect((await pdf(IDS.lola, creada.id)).estado).toBe(403);
+    } finally {
+      await admin.rolPermiso.create({
+        data: { empresaId: IDS.empresaX, rolId: lectura.id, permiso: 'proformas.ver' },
+      });
+    }
   });
 });
 
