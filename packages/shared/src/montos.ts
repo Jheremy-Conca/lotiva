@@ -102,7 +102,7 @@ function numeroSchema(opciones: {
     .refine((valor) => valor !== '', `Escribe ${opciones.nombre}`)
     .refine(
       (valor) => formato.test(valor),
-      `${opciones.nombre[0]?.toUpperCase() ?? ''}${opciones.nombre.slice(1)} no válido: usa números, con hasta ${String(opciones.decimales)} decimales`,
+      `Usa solo números en ${opciones.nombre}, con hasta ${String(opciones.decimales)} decimales`,
     );
   if (opciones.minimo === 'mayor_que_cero') {
     esquema = esquema.refine((valor) => /[1-9]/.test(valor), 'Debe ser mayor que cero');

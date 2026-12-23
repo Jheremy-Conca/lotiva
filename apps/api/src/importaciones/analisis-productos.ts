@@ -237,6 +237,9 @@ export function analizarProductos(
     }
 
     if (!actual.activo) avisos.push('El producto está desactivado: se actualiza igual');
+    if (actual.precioLista && actual.unidadBase !== datos.unidadBase) {
+      avisos.push('Cambia la unidad base: se quitará el precio de lista');
+    }
     const antes = fotoAuditoria(actual);
     const ahora = fotoAuditoria({
       ...actual,

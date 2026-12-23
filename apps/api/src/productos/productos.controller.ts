@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query } from
 import {
   cambioActivaCategoriaSchema,
   cambioActivoProductoSchema,
+  cambioPrecioListaSchema,
   datosCategoriaSchema,
   datosProductoSchema,
   filtroProductosSchema,
@@ -54,6 +55,20 @@ export class ProductosController {
       sesion,
       validar(idSchema, id),
       validar(datosProductoSchema, cuerpo),
+    );
+  }
+
+  @Put(':id/precio-lista')
+  @RequierePermiso('productos.editar')
+  async cambiarPrecioLista(
+    @Sesion() sesion: SesionValidada,
+    @Param('id') id: string,
+    @Body() cuerpo: unknown,
+  ): Promise<Producto> {
+    return this.productos.cambiarPrecioLista(
+      sesion,
+      validar(idSchema, id),
+      validar(cambioPrecioListaSchema, cuerpo),
     );
   }
 

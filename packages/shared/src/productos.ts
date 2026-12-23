@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ESTADOS_FILTRO } from './clientes.js';
+import { MONEDAS, precioSchema } from './montos.js';
 import { UNIDADES, cantidadSchema, compatibles, validarCantidadEnUnidad } from './unidades.js';
 
 export const PRODUCTOS_POR_PAGINA = 20;
@@ -106,6 +107,32 @@ export type FiltroProductos = z.infer<typeof filtroProductosSchema>;
 
 const categoriaResumenSchema = z.object({ id: z.uuid(), nombre: z.string() });
 
+// Precio de lista -------------------------------------------------------------------
+
+/**
+ * Precio de lista: valor unitario sin IGV por la unidad base del producto, en soles o
+ * dólares. Se propone en una proforma cuando al cliente nunca se le cotizó ese producto.
+ */
+export const precioListaSchema = z.object({
+  precio: z.string(),
+  moneda: z.enum(MONEDAS),
+});
+export type PrecioLista = z.infer<typeof precioListaSchema>;
+
+/** Cambio del precio de lista. Con el precio vacío, el producto queda sin precio de lista. */
+export const cambioPrecioListaSchema = z
+  .object({
+    precio: z.preprocess(
+      (valor) => (typeof valor === 'string' && valor.trim() === '' ? null : valor),
+      precioSchema.nullable(),
+    ),
+    moneda: z.enum(MONEDAS, { error: 'Elige la moneda' }),
+  })
+  .transform(({ precio, moneda }): PrecioLista | null =>
+    precio === null ? null : { precio, moneda },
+  );
+export type CambioPrecioLista = z.output<typeof cambioPrecioListaSchema>;
+
 export const productoResumenSchema = z.object({
   id: z.uuid(),
   codigo: z.string(),
@@ -114,6 +141,7 @@ export const productoResumenSchema = z.object({
   unidadBase: z.enum(UNIDADES),
   presentaciones: z.number().int(),
   activo: z.boolean(),
+  precioLista: precioListaSchema.nullable(),
 });
 export type ProductoResumen = z.infer<typeof productoResumenSchema>;
 

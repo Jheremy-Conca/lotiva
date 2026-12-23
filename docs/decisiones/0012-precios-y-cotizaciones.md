@@ -92,3 +92,16 @@ del contador están marcadas.
 - La ven todos los que pueden ver la empresa; la cambia quien puede editar la empresa.
   Los cambios quedan en la auditoría.
 - En el código, el módulo de cotizaciones se llama `proformas`, como lo llama la empresa.
+
+## Precio de lista (tarea 3c)
+
+- Cada producto puede tener un precio de lista: valor unitario **sin IGV** por su unidad
+  base, en soles o dólares, con hasta 4 decimales. Es opcional.
+- Lo ponen, cambian o quitan quienes pueden editar productos (Administrador y Encargado). El
+  Vendedor y Solo lectura lo ven en la lista y en la ficha. Si más adelante se quiere separar
+  quién cambia precios de quién edita productos, se agrega un permiso propio.
+- Cada cambio queda en la auditoría con el valor anterior y el nuevo.
+- Como el precio es por la unidad base, **si la unidad base cambia, el precio se quita**
+  (al editar o al importar desde Excel), con el motivo en la auditoría. La pantalla y la
+  vista previa de la importación lo avisan antes de guardar.
+- La importación desde Excel no toca el precio de lista en los demás casos.

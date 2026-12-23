@@ -180,6 +180,11 @@ export function FormularioProducto({
               <p id="producto-unidad-base-error" className="text-sm text-destructive">
                 {errors.unidadBase.message}
               </p>
+            ) : producto?.precioLista && base && base !== producto.unidadBase ? (
+              <p className="text-sm text-destructive">
+                El precio de lista es por {producto.unidadBase}: al guardar con otra unidad, se
+                quitará.
+              </p>
             ) : (
               <p className="text-sm text-muted-foreground">
                 Se puede vender cualquier cantidad en unidades del mismo tipo: g y kg, o ml y L.

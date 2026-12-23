@@ -1,4 +1,5 @@
 import {
+  formatearMonto,
   respuestaCategoriasSchema,
   respuestaProductosSchema,
   type RespuestaProductos,
@@ -144,6 +145,7 @@ function TablaProductos({
             <TableHead>Producto</TableHead>
             <TableHead>Categoría</TableHead>
             <TableHead>Unidad</TableHead>
+            <TableHead className="text-right">Precio de lista</TableHead>
             <TableHead className="text-right">Presentaciones</TableHead>
             <TableHead>Estado</TableHead>
           </TableRow>
@@ -163,6 +165,13 @@ function TablaProductos({
                 )}
               </TableCell>
               <TableCell>{producto.unidadBase}</TableCell>
+              <TableCell className="text-right tabular-nums">
+                {producto.precioLista ? (
+                  formatearMonto(producto.precioLista.precio, producto.precioLista.moneda)
+                ) : (
+                  <span className="text-muted-foreground">—</span>
+                )}
+              </TableCell>
               <TableCell className="text-right tabular-nums">{producto.presentaciones}</TableCell>
               <TableCell>
                 {producto.activo ? (

@@ -136,6 +136,16 @@ export function describirCambio(
         ([clave, etiqueta]) =>
           `${etiqueta}: ${textoEmpresa(campo(anterior, clave))} → ${textoEmpresa(campo(nuevo, clave))}`,
       );
+    case 'cambiar_precio_lista': {
+      const antes = campo(anterior, 'precioLista');
+      const despues = campo(nuevo, 'precioLista');
+      if (antes === undefined || despues === undefined) return [];
+      const motivo = texto(nuevo, 'motivo');
+      return [
+        `Precio de lista: ${textoEmpresa(antes)} → ${textoEmpresa(despues)}`,
+        ...(motivo ? [`Motivo: ${motivo}`] : []),
+      ];
+    }
     case 'configurar_proformas':
       return CAMPOS_PROFORMAS.filter(
         ([clave]) => campo(anterior, clave) !== undefined && campo(nuevo, clave) !== undefined,
