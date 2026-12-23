@@ -1,5 +1,5 @@
 // Sesión e invitaciones, de punta a punta por HTTP, con PostgreSQL real.
-import { PERMISOS, respuestaSesionSchema } from '@lotiva/shared';
+import { PERMISOS, ROLES_BASE, respuestaSesionSchema } from '@lotiva/shared';
 import { generateKeyPair } from 'jose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BaseDatosService } from '../../src/base-datos/base-datos.service.js';
@@ -159,7 +159,7 @@ describe('GET /sesion', () => {
     const sesion = await sesionDe(IDS.dino);
     expect(sesion.empresas.map((e) => e.id)).toEqual([IDS.empresaX]);
     expect(sesion.empresaActiva).toMatchObject({ id: IDS.empresaX, rol: { codigo: 'vendedor' } });
-    expect(sesion.permisos).toEqual(['empresa.ver', 'clientes.ver', 'clientes.editar']);
+    expect(sesion.permisos).toEqual([...ROLES_BASE.vendedor.permisos]);
   });
 });
 
@@ -173,7 +173,7 @@ describe('PUT /sesion/empresa-activa', () => {
     expect(estado).toBe(200);
     const sesion = respuestaSesionSchema.parse(cuerpo);
     expect(sesion.empresaActiva).toMatchObject({ id: IDS.empresaY, rol: { codigo: 'vendedor' } });
-    expect(sesion.permisos).toEqual(['empresa.ver', 'clientes.ver', 'clientes.editar']);
+    expect(sesion.permisos).toEqual([...ROLES_BASE.vendedor.permisos]);
     // La elección queda guardada en el servidor.
     expect((await sesionDe(IDS.carla)).empresaActiva?.id).toBe(IDS.empresaY);
 

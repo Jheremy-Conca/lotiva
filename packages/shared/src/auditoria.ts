@@ -13,6 +13,8 @@ export const TIPOS_AUDITORIA = [
   'cambiar_logo',
   'crear_cliente',
   'editar_cliente',
+  'crear_producto',
+  'editar_producto',
 ] as const;
 export type TipoAuditoria = (typeof TIPOS_AUDITORIA)[number];
 
@@ -26,6 +28,8 @@ export const ETIQUETAS_TIPOS_AUDITORIA: Readonly<Record<TipoAuditoria, string>> 
   cambiar_logo: 'Logo',
   crear_cliente: 'Cliente nuevo',
   editar_cliente: 'Datos de cliente',
+  crear_producto: 'Producto nuevo',
+  editar_producto: 'Datos de producto',
 };
 
 /** Perú no cambia de hora en el año: Lima siempre está a UTC−5. */
@@ -67,7 +71,7 @@ export const registroAuditoriaSchema = z.object({
   /** Quién hizo el cambio. Vacío si lo hizo el sistema. */
   autor: personaSchema.nullable(),
   tipo: z.string(),
-  /** A quién o a qué se le hizo el cambio: una persona, un rol, la empresa o un cliente. */
+  /** A quién o a qué se le hizo el cambio: una persona, un rol, la empresa, un cliente o un producto. */
   objetivo: z.string().nullable(),
   /** Antes y después, en frases. */
   detalle: z.array(z.string()),

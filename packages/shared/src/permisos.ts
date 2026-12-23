@@ -13,6 +13,8 @@ export const PERMISOS = [
   'auditoria.ver',
   'clientes.ver',
   'clientes.editar',
+  'productos.ver',
+  'productos.editar',
 ] as const;
 
 export type Permiso = (typeof PERMISOS)[number];
@@ -29,6 +31,8 @@ export const ETIQUETAS_PERMISOS: Readonly<Record<Permiso, string>> = {
   'auditoria.ver': 'Ver auditoría',
   'clientes.ver': 'Ver clientes',
   'clientes.editar': 'Crear y editar clientes',
+  'productos.ver': 'Ver productos',
+  'productos.editar': 'Crear y editar productos y categorías',
 };
 
 /** El rol Administrador siempre tiene todos los permisos y no se puede cambiar. */
@@ -49,10 +53,23 @@ export const ROLES_BASE: Readonly<
   administrador: { nombre: 'Administrador', permisos: PERMISOS },
   encargado: {
     nombre: 'Encargado de área',
-    permisos: ['empresa.ver', 'usuarios.ver', 'clientes.ver', 'clientes.editar'],
+    permisos: [
+      'empresa.ver',
+      'usuarios.ver',
+      'clientes.ver',
+      'clientes.editar',
+      'productos.ver',
+      'productos.editar',
+    ],
   },
-  vendedor: { nombre: 'Vendedor', permisos: ['empresa.ver', 'clientes.ver', 'clientes.editar'] },
-  solo_lectura: { nombre: 'Solo lectura', permisos: ['empresa.ver', 'clientes.ver'] },
+  vendedor: {
+    nombre: 'Vendedor',
+    permisos: ['empresa.ver', 'clientes.ver', 'clientes.editar', 'productos.ver'],
+  },
+  solo_lectura: {
+    nombre: 'Solo lectura',
+    permisos: ['empresa.ver', 'clientes.ver', 'productos.ver'],
+  },
 };
 
 export function esPermiso(valor: string): valor is Permiso {

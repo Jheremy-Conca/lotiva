@@ -115,4 +115,15 @@ describe('detalle de la auditoría en frases', () => {
       'Estado: Activo → Desactivado',
     ]);
   });
+
+  it('producto editado: antes y después', () => {
+    expect(
+      describirCambio(
+        'editar_producto',
+        { unidadBase: 'kg', presentaciones: '' },
+        { unidadBase: 'g', presentaciones: 'Frasco: 500 g' },
+        ROLES,
+      ),
+    ).toEqual(['Unidad base: kg → g', 'Presentaciones: (vacío) → Frasco: 500 g']);
+  });
 });

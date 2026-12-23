@@ -37,6 +37,14 @@ const CAMPOS_CLIENTE: readonly [string, string][] = [
   ['contactos', 'Contactos'],
 ];
 
+const CAMPOS_PRODUCTO: readonly [string, string][] = [
+  ['codigo', 'Código'],
+  ['nombre', 'Nombre'],
+  ['categoria', 'Categoría'],
+  ['unidadBase', 'Unidad base'],
+  ['presentaciones', 'Presentaciones'],
+];
+
 /** Texto de un campo de la empresa; null o vacío se muestra como "(vacío)". */
 function textoEmpresa(valor: unknown): string {
   return typeof valor === 'string' && valor ? valor : '(vacío)';
@@ -104,6 +112,17 @@ export function describirCambio(
       );
     case 'editar_cliente':
       return CAMPOS_CLIENTE.filter(
+        ([clave]) => campo(anterior, clave) !== undefined && campo(nuevo, clave) !== undefined,
+      ).map(
+        ([clave, etiqueta]) =>
+          `${etiqueta}: ${textoEmpresa(campo(anterior, clave))} → ${textoEmpresa(campo(nuevo, clave))}`,
+      );
+    case 'crear_producto':
+      return CAMPOS_PRODUCTO.filter(([clave]) => texto(nuevo, clave)).map(
+        ([clave, etiqueta]) => `${etiqueta}: ${textoEmpresa(campo(nuevo, clave))}`,
+      );
+    case 'editar_producto':
+      return CAMPOS_PRODUCTO.filter(
         ([clave]) => campo(anterior, clave) !== undefined && campo(nuevo, clave) !== undefined,
       ).map(
         ([clave, etiqueta]) =>
