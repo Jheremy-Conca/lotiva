@@ -66,23 +66,27 @@ describe('permiso de importar desde Excel (paso 2, tabla aprobada)', () => {
   });
 });
 
+// Sin aprobación previa: el vendedor emite sus propias proformas (cambio aprobado tras el paso 3).
 describe('permisos de proformas (paso 3, plan aprobado)', () => {
   it.each([
-    ['administrador', true, true, true, true, true],
-    ['encargado', true, true, true, true, true],
-    ['vendedor', true, true, false, false, false],
-    ['solo_lectura', true, false, false, false, false],
+    ['administrador', true, true, true, true],
+    ['encargado', true, true, true, true],
+    ['vendedor', true, true, false, false],
+    ['solo_lectura', true, false, false, false],
   ] as const)(
-    '%s: ver %s, crear %s, editar de otros %s, aprobar %s, anular %s',
-    (codigo, ver, crear, editar, aprobar, anular) => {
+    '%s: ver %s, crear y emitir %s, editar de otros %s, anular %s',
+    (codigo, ver, crear, editar, anular) => {
       const permisos: readonly string[] = ROLES_BASE[codigo].permisos;
       expect(permisos.includes('proformas.ver')).toBe(ver);
       expect(permisos.includes('proformas.crear')).toBe(crear);
       expect(permisos.includes('proformas.editar')).toBe(editar);
-      expect(permisos.includes('proformas.aprobar')).toBe(aprobar);
       expect(permisos.includes('proformas.anular')).toBe(anular);
     },
   );
+
+  it('ya no existe el permiso de aprobar proformas', () => {
+    expect((PERMISOS as readonly string[]).includes('proformas.aprobar')).toBe(false);
+  });
 });
 
 describe('ETIQUETAS_PERMISOS', () => {

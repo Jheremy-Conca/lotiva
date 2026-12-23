@@ -5,7 +5,7 @@ import { armarContenido, conDecimales } from './contenido.js';
 const PROFORMA: Proforma = {
   id: '00000000-0000-4000-8000-000000000001',
   numero: 'PF01-00000027',
-  estado: 'aprobada',
+  estado: 'emitida',
   cliente: {
     id: '00000000-0000-4000-8000-000000000002',
     tipoDocumento: 'ruc',
@@ -44,7 +44,7 @@ const PROFORMA: Proforma = {
   gravado: '1930.00',
   igv: '347.40',
   total: '2277.40',
-  revision: null,
+  emision: null,
   anulacion: null,
   actualizadoEn: '2026-12-23T15:00:00.000Z',
 };
@@ -121,14 +121,12 @@ describe('contenido del PDF', () => {
     expect(contenido.simbolo).toBe('US$');
   });
 
-  it('marca de agua si todavía no está aprobada o si está anulada', () => {
+  it('marca de agua si todavía no está emitida o si está anulada', () => {
     const marca = (estado: Proforma['estado']) =>
       armarContenido({ ...PROFORMA, estado }, EMPRESA, null).marcaDeAgua;
     expect(marca('borrador')).toBe('BORRADOR – NO VÁLIDA');
-    expect(marca('por_aprobar')).toBe('POR APROBAR – NO VÁLIDA');
-    expect(marca('rechazada')).toBe('RECHAZADA – NO VÁLIDA');
     expect(marca('anulada')).toBe('ANULADA');
-    expect(marca('aprobada')).toBeNull();
+    expect(marca('emitida')).toBeNull();
     expect(marca('enviada')).toBeNull();
   });
 });

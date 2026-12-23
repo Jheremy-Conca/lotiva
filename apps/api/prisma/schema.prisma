@@ -61,7 +61,7 @@ model Usuario {
   membresias         Membresia[]
   auditoria          Auditoria[]
   importaciones      Importacion[]
-  proformasRevisadas Proforma[]    @relation("ProformaRevisor")
+  proformasEmitidas  Proforma[]    @relation("ProformaEmisor")
   proformasAnuladas  Proforma[]    @relation("ProformaAnulador")
 
   @@map("usuarios")
@@ -346,10 +346,9 @@ model Proforma {
   gravado                Decimal   @db.Decimal(16, 2)
   igv                    Decimal   @db.Decimal(16, 2)
   total                  Decimal   @db.Decimal(16, 2)
-  /// Última aprobación o rechazo (nunca quien la creó). Se borra al editarla.
-  revisadaPorId          String?   @map("revisada_por_id") @db.Uuid
-  revisadaEn             DateTime? @map("revisada_en") @db.Timestamptz(3)
-  motivoRechazo          String?   @map("motivo_rechazo")
+  /// Quién la emitió y cuándo. Se borra al editarla (vuelve a borrador).
+  emitidaPorId           String?   @map("emitida_por_id") @db.Uuid
+  emitidaEn              DateTime? @map("emitida_en") @db.Timestamptz(3)
   /// Anulación: no se deshace.
   anuladaPorId           String?   @map("anulada_por_id") @db.Uuid
   anuladaEn              DateTime? @map("anulada_en") @db.Timestamptz(3)
@@ -360,7 +359,7 @@ model Proforma {
   empresa     Empresa         @relation(fields: [empresaId], references: [id])
   cliente     Cliente         @relation(fields: [empresaId, clienteId], references: [empresaId, id])
   vendedor    Membresia       @relation(fields: [empresaId, vendedorId], references: [empresaId, usuarioId])
-  revisadaPor Usuario?        @relation("ProformaRevisor", fields: [revisadaPorId], references: [id], onDelete: Restrict)
+  emitidaPor  Usuario?        @relation("ProformaEmisor", fields: [emitidaPorId], references: [id], onDelete: Restrict)
   anuladaPor  Usuario?        @relation("ProformaAnulador", fields: [anuladaPorId], references: [id], onDelete: Restrict)
   lineas      ProformaLinea[]
 

@@ -12,8 +12,8 @@ del contador están marcadas.
 1. **Se vende por cantidad, en la unidad del producto.** Cada producto se cotiza en la
    unidad con que está registrado (g, kg, ml, L o unidad), con un precio por esa unidad.
    No se cotiza por presentación (balde, saco…). Sin escalas por cantidad.
-2. **Precio de referencia de un cliente:** el de la última proforma **aprobada** que tenga
-   ese insumo para ese cliente.
+2. **Precio de referencia de un cliente:** el de la última proforma **emitida** que tenga
+   ese insumo para ese cliente (antes: aprobada; ver "Sin aprobación previa").
 3. **Si nunca se le cotizó:** se propone el **precio de lista** del producto. Si no hay,
    el vendedor lo escribe.
 4. **No vence:** se muestra la fecha de la última proforma para que el vendedor decida.
@@ -35,13 +35,15 @@ del contador están marcadas.
 10. **Sin descuentos:** si hace falta, se cambia el precio unitario.
 11. **Redondeo:** precios unitarios con hasta 4 decimales; importes y totales con 2,
     redondeando la mitad hacia arriba (0.005 → 0.01).
-12. **Editar una aprobada:** vuelve a "Por aprobar" y la auditoría guarda qué cambió.
+12. **Editar una emitida:** vuelve a Borrador y hay que emitirla de nuevo; la auditoría
+    guarda qué cambió (antes: una aprobada volvía a "Por aprobar").
 13. **Insumo no registrado:** no se puede cotizar. Se registra primero, desde la misma
     pantalla.
 14. **Stock:** no se revisa hasta el paso 4 (inventario).
-15. **Aprobación:** Encargado y Administrador. Nadie aprueba sus propias proformas.
-16. **Estados:** Borrador → Por aprobar → Aprobada → Enviada → Aceptada / Rechazada /
-    Vencida. Se puede anular con motivo; no se borra.
+15. **Sin aprobación previa:** el vendedor emite su propia proforma (antes la aprobaba otra
+    persona; ver "Sin aprobación previa").
+16. **Estados:** Borrador → Emitida → Enviada → Aceptada / Vencida. Se puede anular con
+    motivo; no se borra.
 17. **PDF:** logo y datos de la empresa, número, fechas de emisión y vencimiento, moneda,
     datos del cliente, líneas (código, descripción, unidad, cantidad, valor unitario,
     valor de venta), gravado, IGV, total, total en letras, condiciones de pago y vendedor.
@@ -121,10 +123,10 @@ Se entrega en dos partes: primero la API con sus pruebas (3d-1) y después las p
 - **IGV:** la tasa de la configuración al crearla queda guardada en la proforma.
 - **Editar:** por ahora solo un borrador. El Vendedor edita solo las suyas; Encargado y
   Administrador, todas (permiso "Editar proformas de otros vendedores").
-- **Permisos nuevos:** Ver proformas (todos los roles), Crear proformas y editar las propias
+- **Permisos nuevos:** Ver proformas (todos los roles), Crear proformas y editar las propias (hoy: "Crear, editar y emitir sus propias proformas")
   (Encargado y Vendedor), Editar proformas de otros vendedores (Encargado). El
   Administrador tiene todos.
-- **Precio sugerido** al agregar un producto: el de la última proforma aprobada, enviada o
+- **Precio sugerido** al agregar un producto: el de la última proforma emitida, enviada o
   aceptada a ese cliente, en la misma moneda; si no hay, el precio de lista si está en esa
   moneda; si no, ninguno y el vendedor lo escribe. Los precios no se convierten de moneda.
 - **No se borran:** la API no tiene permiso para borrar proformas en la base.
@@ -148,6 +150,7 @@ Se entrega en dos partes: primero la API con sus pruebas (3d-1) y después las p
   quién y cuándo, y no se deshace. Una anulada no se edita ni se envía.
 - **Auditoría:** cada cambio de estado queda con el estado anterior, el nuevo y el motivo.
 - Los estados Enviada, Aceptada y Vencida quedan para más adelante.
+- **Reemplazado:** la aprobación y el rechazo se quitaron después; ver "Sin aprobación previa".
 
 ## PDF de la proforma (tarea 3f)
 
@@ -157,8 +160,8 @@ Se entrega en dos partes: primero la API con sus pruebas (3d-1) y después las p
   porque una proforma tarda milisegundos y el vendedor la necesita al instante; el worker
   queda para comprobantes electrónicos y correos.
 - **Quién lo ve:** quien tiene "Ver proformas", solo de su empresa.
-- **Marca de agua:** Borrador, Por aprobar y Rechazada salen con "… – NO VÁLIDA"; Anulada,
-  con "ANULADA". Aprobada sale limpia: es la que se envía al cliente.
+- **Marca de agua:** Borrador sale con "BORRADOR – NO VÁLIDA"; Anulada, con "ANULADA".
+  Emitida sale limpia: es la que se envía al cliente.
 - **Diseño:** A4. Arriba, logo, razón social, RUC, dirección y un texto configurable; a la
   derecha, una caja con "PROFORMA" y el número. Luego cliente, fechas, moneda, condición de
   pago y vendedor; la tabla (código, descripción, unidad en palabras, cantidad, valor
@@ -169,3 +172,29 @@ Se entrega en dos partes: primero la API con sus pruebas (3d-1) y después las p
   pie hasta 1000). Quedan en la auditoría.
 - **Logo:** el PDF acepta PNG o JPG. Si el logo es WebP o no se puede leer, el PDF sale sin
   logo en lugar de fallar.
+
+## Sin aprobación previa (cambio tras probar el paso 3)
+
+Fecha: 2026-12-23
+
+Al probar el paso 3, el usuario explicó cómo trabaja la empresa: el vendedor cotiza y manda
+la proforma directo al cliente. Lo que se aprueba es el **pedido**, cuando el cliente acepta
+o paga. Se quitó la aprobación de proformas:
+
+- **Flujo:** Borrador → (Emitir) → Emitida. Emite el dueño, o quien edita proformas de
+  otros vendedores. Pide confirmación e indica la versión que se vio: si cambió mientras
+  tanto, la API no la emite. Dos emisiones a la vez: solo una pasa.
+- **Emitida:** PDF sin marca de agua y sus precios cuentan como referencia del cliente. Se
+  guarda quién la emitió y cuándo.
+- **Editar una emitida:** vuelve a Borrador, se borra la emisión y deja de ser precio de
+  referencia hasta que se emita de nuevo.
+- **Anular:** igual que antes (Encargado y Administrador, con confirmación y motivo).
+- **Permisos:** se quitó "Aprobar o rechazar proformas de otros". Emitir va con "Crear
+  proformas" (las propias) y "Editar proformas de otros vendedores" (las de otros).
+- **Datos existentes:** una migración pasa las aprobadas a Emitida (emitida por quien la
+  aprobó) y las que estaban por aprobar o rechazadas a Borrador. El motivo de rechazo deja
+  de guardarse en la proforma; los rechazos anteriores siguen en la auditoría.
+- **Pedido:** documento nuevo que se aprueba cuando el cliente acepta o paga. Va unido al
+  stock y a la facturación, así que se construye en el paso 4 o 5, con sus preguntas
+  (quién lo aprueba y cómo se registra el pago).
+- El agente de WhatsApp sigue sin enviar nada sin revisión humana.

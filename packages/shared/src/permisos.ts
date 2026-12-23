@@ -19,7 +19,6 @@ export const PERMISOS = [
   'proformas.ver',
   'proformas.crear',
   'proformas.editar',
-  'proformas.aprobar',
   'proformas.anular',
 ] as const;
 
@@ -41,9 +40,8 @@ export const ETIQUETAS_PERMISOS: Readonly<Record<Permiso, string>> = {
   'productos.editar': 'Crear y editar productos y categorías',
   'importaciones.usar': 'Importar clientes y productos desde Excel',
   'proformas.ver': 'Ver proformas',
-  'proformas.crear': 'Crear proformas y editar las propias',
-  'proformas.editar': 'Editar proformas de otros vendedores',
-  'proformas.aprobar': 'Aprobar o rechazar proformas de otros',
+  'proformas.crear': 'Crear, editar y emitir sus propias proformas',
+  'proformas.editar': 'Editar y emitir proformas de otros vendedores',
   'proformas.anular': 'Anular proformas',
 };
 
@@ -76,7 +74,6 @@ export const ROLES_BASE: Readonly<
       'proformas.ver',
       'proformas.crear',
       'proformas.editar',
-      'proformas.aprobar',
       'proformas.anular',
     ],
   },

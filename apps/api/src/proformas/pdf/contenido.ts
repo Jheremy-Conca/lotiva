@@ -47,11 +47,9 @@ const NOMBRES_UNIDADES: Readonly<Record<Unidad, string>> = {
 
 const MONEDAS = { PEN: 'SOLES', USD: 'DÓLARES AMERICANOS' } as const;
 
-/** Estados en que el PDF lleva marca de agua: todavía no aprobada, o anulada. */
+/** Estados en que el PDF lleva marca de agua: todavía no emitida, o anulada. */
 const MARCAS: Partial<Record<EstadoProforma, string>> = {
   borrador: 'BORRADOR – NO VÁLIDA',
-  por_aprobar: 'POR APROBAR – NO VÁLIDA',
-  rechazada: 'RECHAZADA – NO VÁLIDA',
   anulada: 'ANULADA',
 };
 

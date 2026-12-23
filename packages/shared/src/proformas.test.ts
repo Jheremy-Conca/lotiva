@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   ESTADOS_ANULABLES,
+  ESTADOS_CON_PRECIO_DE_REFERENCIA,
   ESTADOS_EDITABLES,
+  ESTADOS_PROFORMA,
   anulacionProformaSchema,
-  aprobacionProformaSchema,
   cambioConfiguracionProformasSchema,
   datosProformaSchema,
   diaEnLima,
+  emisionProformaSchema,
   numeroProforma,
-  rechazoProformaSchema,
   sumarDias,
 } from './proformas.js';
 
@@ -157,25 +158,40 @@ describe('datos de una proforma', () => {
   });
 });
 
-describe('aprobar, rechazar y anular', () => {
+describe('emitir y anular', () => {
   const version = '2026-12-23T15:00:00.000Z';
 
-  it('aprobar pide la versión revisada', () => {
-    expect(aprobacionProformaSchema.safeParse({ actualizadoEn: version }).success).toBe(true);
-    expect(aprobacionProformaSchema.safeParse({}).success).toBe(false);
+  it('emitir pide la versión que se vio', () => {
+    expect(emisionProformaSchema.safeParse({ actualizadoEn: version }).success).toBe(true);
+    expect(emisionProformaSchema.safeParse({}).success).toBe(false);
   });
 
-  it('rechazar y anular piden un motivo, sin espacios de sobra', () => {
-    expect(
-      rechazoProformaSchema.parse({ actualizadoEn: version, motivo: '  Precio bajo ' }),
-    ).toEqual({ actualizadoEn: version, motivo: 'Precio bajo' });
+  it('anular pide un motivo, sin espacios de sobra', () => {
+    expect(anulacionProformaSchema.parse({ motivo: '  Cliente desistió ' })).toEqual({
+      motivo: 'Cliente desistió',
+    });
     expect(anulacionProformaSchema.safeParse({ motivo: '  ' }).success).toBe(false);
     expect(anulacionProformaSchema.safeParse({ motivo: 'x'.repeat(301) }).success).toBe(false);
   });
 
-  it('se editan borrador, por aprobar, rechazada y aprobada; se anula todo menos lo anulado', () => {
-    expect([...ESTADOS_EDITABLES]).toEqual(['borrador', 'por_aprobar', 'rechazada', 'aprobada']);
+  it('sin aprobación previa: borrador y emitida, sin "por aprobar" ni "rechazada"', () => {
+    expect(ESTADOS_PROFORMA).toEqual([
+      'borrador',
+      'emitida',
+      'enviada',
+      'aceptada',
+      'vencida',
+      'anulada',
+    ]);
+  });
+
+  it('se editan borrador y emitida; se anula todo menos lo anulado', () => {
+    expect([...ESTADOS_EDITABLES]).toEqual(['borrador', 'emitida']);
     expect(ESTADOS_ANULABLES).not.toContain('anulada');
-    expect(ESTADOS_ANULABLES).toContain('aprobada');
+    expect(ESTADOS_ANULABLES).toContain('emitida');
+  });
+
+  it('el precio de referencia sale de las emitidas, no de los borradores', () => {
+    expect([...ESTADOS_CON_PRECIO_DE_REFERENCIA]).toEqual(['emitida', 'enviada', 'aceptada']);
   });
 });

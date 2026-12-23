@@ -12,10 +12,9 @@ import {
 } from '@nestjs/common';
 import {
   anulacionProformaSchema,
-  aprobacionProformaSchema,
   consultaPrecioSugeridoSchema,
-  rechazoProformaSchema,
   datosProformaSchema,
+  emisionProformaSchema,
   filtroProformasSchema,
   type PrecioSugerido,
   type Proforma,
@@ -57,7 +56,7 @@ export class ProformasController {
     return this.proformas.obtener(sesion, validar(idSchema, id));
   }
 
-  /** PDF para ver o descargar. Sin aprobar o anulada, lleva marca de agua. */
+  /** PDF para ver o descargar. Sin emitir o anulada, lleva marca de agua. */
   @Get(':id/pdf')
   @RequierePermiso('proformas.ver')
   async pdf(@Sesion() sesion: SesionValidada, @Param('id') id: string): Promise<StreamableFile> {
@@ -90,38 +89,18 @@ export class ProformasController {
     );
   }
 
-  /** Borrador → Por aprobar. Las propias, o las de otros con "proformas.editar". */
-  @Post(':id/enviar')
+  /** Borrador → Emitida, sin aprobación previa. Las propias, o las de otros con "proformas.editar". */
+  @Post(':id/emitir')
   @HttpCode(200)
   @RequierePermiso('proformas.crear')
-  async enviar(@Sesion() sesion: SesionValidada, @Param('id') id: string): Promise<Proforma> {
-    return this.proformas.enviar(sesion, validar(idSchema, id));
-  }
-
-  @Post(':id/aprobar')
-  @HttpCode(200)
-  @RequierePermiso('proformas.aprobar')
-  async aprobar(
+  async emitir(
     @Sesion() sesion: SesionValidada,
     @Param('id') id: string,
     @Body() cuerpo: unknown,
   ): Promise<Proforma> {
     const idValido = validar(idSchema, id);
-    const { actualizadoEn } = validar(aprobacionProformaSchema, cuerpo);
-    return this.proformas.aprobar(sesion, idValido, actualizadoEn);
-  }
-
-  @Post(':id/rechazar')
-  @HttpCode(200)
-  @RequierePermiso('proformas.aprobar')
-  async rechazar(
-    @Sesion() sesion: SesionValidada,
-    @Param('id') id: string,
-    @Body() cuerpo: unknown,
-  ): Promise<Proforma> {
-    const idValido = validar(idSchema, id);
-    const { actualizadoEn, motivo } = validar(rechazoProformaSchema, cuerpo);
-    return this.proformas.rechazar(sesion, idValido, actualizadoEn, motivo);
+    const { actualizadoEn } = validar(emisionProformaSchema, cuerpo);
+    return this.proformas.emitir(sesion, idValido, actualizadoEn);
   }
 
   @Post(':id/anular')
