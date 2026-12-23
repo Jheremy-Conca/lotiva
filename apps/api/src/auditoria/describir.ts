@@ -53,6 +53,16 @@ const CAMPOS_PROFORMAS: readonly [string, string][] = [
   ['condicionesPago', 'Condiciones de pago'],
 ];
 
+const CAMPOS_PROFORMA: readonly [string, string][] = [
+  ['cliente', 'Cliente'],
+  ['moneda', 'Moneda'],
+  ['tipoCambio', 'Tipo de cambio'],
+  ['diasVigencia', 'Días de vigencia'],
+  ['condicionPago', 'Condición de pago'],
+  ['lineas', 'Productos'],
+  ['total', 'Total'],
+];
+
 /** Texto de un campo de la empresa; null o vacío se muestra como "(vacío)". */
 function textoEmpresa(valor: unknown): string {
   return typeof valor === 'string' && valor ? valor : '(vacío)';
@@ -148,6 +158,17 @@ export function describirCambio(
     }
     case 'configurar_proformas':
       return CAMPOS_PROFORMAS.filter(
+        ([clave]) => campo(anterior, clave) !== undefined && campo(nuevo, clave) !== undefined,
+      ).map(
+        ([clave, etiqueta]) =>
+          `${etiqueta}: ${textoEmpresa(campo(anterior, clave))} → ${textoEmpresa(campo(nuevo, clave))}`,
+      );
+    case 'crear_proforma':
+      return CAMPOS_PROFORMA.filter(([clave]) => texto(nuevo, clave)).map(
+        ([clave, etiqueta]) => `${etiqueta}: ${textoEmpresa(campo(nuevo, clave))}`,
+      );
+    case 'editar_proforma':
+      return CAMPOS_PROFORMA.filter(
         ([clave]) => campo(anterior, clave) !== undefined && campo(nuevo, clave) !== undefined,
       ).map(
         ([clave, etiqueta]) =>

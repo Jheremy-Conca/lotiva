@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { cambioConfiguracionProformasSchema, numeroProforma } from './proformas.js';
+import {
+  cambioConfiguracionProformasSchema,
+  datosProformaSchema,
+  diaEnLima,
+  numeroProforma,
+  sumarDias,
+} from './proformas.js';
 
 const VALIDA = {
   serie: 'pf01',
@@ -62,5 +68,70 @@ describe('configuración de proformas', () => {
         condicionesPago: ['Contado', 'contado'],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('fechas de Lima', () => {
+  it('el día cambia a medianoche de Lima (UTC−5), no de UTC', () => {
+    expect(diaEnLima(new Date('2026-12-24T04:59:59Z'))).toBe('2026-12-23');
+    expect(diaEnLima(new Date('2026-12-24T05:00:00Z'))).toBe('2026-12-24');
+  });
+
+  it('suma días cruzando meses y años', () => {
+    expect(sumarDias('2026-12-23', 0)).toBe('2026-12-23');
+    expect(sumarDias('2026-12-23', 15)).toBe('2027-01-07');
+    expect(sumarDias('2028-02-28', 1)).toBe('2028-02-29');
+  });
+});
+
+describe('datos de una proforma', () => {
+  const CLIENTE = '00000000-0000-4000-8000-000000000001';
+  const PRODUCTO = '00000000-0000-4000-8000-000000000002';
+  const BASE = {
+    clienteId: CLIENTE,
+    moneda: 'PEN',
+    diasVigencia: '7',
+    condicionPago: ' Contado ',
+    lineas: [{ productoId: PRODUCTO, cantidad: '400', precio: '2.80' }],
+  };
+  const errores = (datos: object) =>
+    datosProformaSchema
+      .safeParse({ ...BASE, ...datos })
+      .error?.issues.map((i) => [i.path.join('.'), i.message]);
+
+  it('acepta y limpia; en soles no guarda tipo de cambio', () => {
+    expect(datosProformaSchema.parse({ ...BASE, tipoCambio: '3.75' })).toEqual({
+      clienteId: CLIENTE,
+      moneda: 'PEN',
+      tipoCambio: null,
+      diasVigencia: 7,
+      condicionPago: 'Contado',
+      lineas: [{ productoId: PRODUCTO, cantidad: '400', precio: '2.8' }],
+    });
+  });
+
+  it('en dólares pide el tipo de cambio, con hasta 3 decimales', () => {
+    expect(errores({ moneda: 'USD' })).toEqual([['tipoCambio', 'Escribe el tipo de cambio']]);
+    expect(
+      datosProformaSchema.parse({ ...BASE, moneda: 'USD', tipoCambio: '3.751' }).tipoCambio,
+    ).toBe('3.751');
+    expect(errores({ moneda: 'USD', tipoCambio: '3.7512' })?.[0]?.[0]).toBe('tipoCambio');
+  });
+
+  it('la condición de pago vacía queda sin condición', () => {
+    expect(datosProformaSchema.parse({ ...BASE, condicionPago: '  ' }).condicionPago).toBeNull();
+  });
+
+  it('pide al menos un producto, con cantidad y precio mayores que cero', () => {
+    expect(errores({ lineas: [] })).toEqual([['lineas', 'Agrega al menos un producto']]);
+    expect(errores({ lineas: [{ productoId: PRODUCTO, cantidad: '0', precio: '0' }] })).toEqual([
+      ['lineas.0.cantidad', 'La cantidad debe ser mayor que cero'],
+      ['lineas.0.precio', 'Debe ser mayor que cero'],
+    ]);
+  });
+
+  it('vigencia de 0 a 365 días', () => {
+    expect(datosProformaSchema.parse({ ...BASE, diasVigencia: '0' }).diasVigencia).toBe(0);
+    expect(errores({ diasVigencia: '366' })).toEqual([['diasVigencia', 'No puede pasar de 365']]);
   });
 });

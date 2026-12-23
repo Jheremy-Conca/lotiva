@@ -153,4 +153,15 @@ describe('detalle de la auditoría en frases', () => {
       ),
     ).toEqual(['Precio de lista: S/ 42.00 → (vacío)', 'Motivo: Cambió la unidad base']);
   });
+
+  it('proforma editada: antes y después de lo que cambió', () => {
+    expect(
+      describirCambio(
+        'editar_proforma',
+        { condicionPago: null, total: 'S/ 2,277.40' },
+        { condicionPago: 'Crédito 30 días', total: 'S/ 1,652.00' },
+        ROLES,
+      ),
+    ).toEqual(['Condición de pago: (vacío) → Crédito 30 días', 'Total: S/ 2,277.40 → S/ 1,652.00']);
+  });
 });

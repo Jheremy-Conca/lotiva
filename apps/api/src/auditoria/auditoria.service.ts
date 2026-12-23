@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   AUDITORIA_POR_PAGINA,
   inicioDelDiaEnLima,
+  numeroProforma,
   type FiltroAuditoria,
   type RespuestaAuditoria,
 } from '@lotiva/shared';
@@ -88,6 +89,19 @@ export class AuditoriaService {
           })
         : [];
       const nombresProductos = new Map(productos.map((p) => [p.id, `${p.codigo} ${p.nombre}`]));
+      const idsProformas = filas.filter((f) => f.entidad === 'proforma').map((f) => f.entidadId);
+      const proformas = idsProformas.length
+        ? await tx.proforma.findMany({
+            where: { empresaId: contexto.empresaId, id: { in: [...new Set(idsProformas)] } },
+            select: { id: true, serie: true, correlativo: true, clienteNombre: true },
+          })
+        : [];
+      const nombresProformas = new Map(
+        proformas.map((p) => [
+          p.id,
+          `${numeroProforma(p.serie, p.correlativo)} ${p.clienteNombre}`,
+        ]),
+      );
       const rolesPorId = new Map(roles.map((r) => [r.id, r.nombre]));
       const rolesPorCodigo = new Map(roles.map((r) => [r.codigo, r.nombre]));
       const empresa = filas.some((f) => f.entidad === 'empresa')
@@ -115,7 +129,9 @@ export class AuditoriaService {
                     ? nombresClientes.get(fila.entidadId)
                     : fila.entidad === 'producto'
                       ? nombresProductos.get(fila.entidadId)
-                      : undefined) ?? null,
+                      : fila.entidad === 'proforma'
+                        ? nombresProformas.get(fila.entidadId)
+                        : undefined) ?? null,
           detalle: describirCambio(
             fila.accion,
             fila.valorAnterior,

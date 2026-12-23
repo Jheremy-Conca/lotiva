@@ -1,0 +1,522 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  ESTADOS_CON_PRECIO_DE_REFERENCIA,
+  ESTADOS_EDITABLES,
+  NUMERO_PROFORMA_MAXIMO,
+  PROFORMAS_POR_PAGINA,
+  diaEnLima,
+  formatearCantidad,
+  formatearMonto,
+  importeLinea,
+  normalizarCantidad,
+  numeroProforma,
+  sumarDias,
+  totales,
+  validarCantidadEnUnidad,
+  type DatosProforma,
+  type EstadoProforma,
+  type FiltroProformas,
+  type Moneda,
+  type PrecioSugerido,
+  type Proforma,
+  type ProformaResumen,
+  type RespuestaProformas,
+  type Unidad,
+} from '@lotiva/shared';
+import type { consultaPrecioSugeridoSchema } from '@lotiva/shared';
+import type { z } from 'zod';
+import { contextoEmpresa, type SesionValidada } from '../auth/sesion.js';
+import {
+  BaseDatosService,
+  type ContextoSesion,
+  type Transaccion,
+} from '../base-datos/base-datos.service.js';
+import { diferencias } from '../comun/diferencias.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import { siguienteNumero } from '../productos/numeracion.js';
+import { ConfiguracionProformasService, tipoNumeracion } from './configuracion.service.js';
+
+type ConsultaPrecioSugerido = z.infer<typeof consultaPrecioSugeridoSchema>;
+
+/** Decimal de la base a texto, sin notación científica ni ceros de sobra. */
+const texto = (valor: Prisma.Decimal) => normalizarCantidad(valor.toFixed());
+/** Importe con sus 2 decimales: "1120.00". */
+const importe = (valor: Prisma.Decimal) => valor.toFixed(2);
+/** Fecha (columna DATE) a AAAA-MM-DD. */
+const dia = (valor: Date) => valor.toISOString().slice(0, 10);
+/** AAAA-MM-DD a fecha para una columna DATE. */
+const fecha = (valor: string) => new Date(`${valor}T00:00:00Z`);
+
+const CAMPOS_PROFORMA = {
+  id: true,
+  serie: true,
+  correlativo: true,
+  estado: true,
+  clienteId: true,
+  clienteTipoDocumento: true,
+  clienteNumeroDocumento: true,
+  clienteNombre: true,
+  clienteDireccion: true,
+  vendedorId: true,
+  vendedor: { select: { usuario: { select: { id: true, nombre: true } } } },
+  moneda: true,
+  tipoCambio: true,
+  fechaEmision: true,
+  diasVigencia: true,
+  fechaVencimiento: true,
+  condicionPago: true,
+  tasaIgv: true,
+  gravado: true,
+  igv: true,
+  total: true,
+  actualizadoEn: true,
+  lineas: {
+    select: {
+      productoId: true,
+      codigo: true,
+      descripcion: true,
+      unidad: true,
+      cantidad: true,
+      precio: true,
+      importe: true,
+    },
+    orderBy: { orden: 'asc' },
+  },
+} as const satisfies Prisma.ProformaSelect;
+
+type FilaProforma = Prisma.ProformaGetPayload<{ select: typeof CAMPOS_PROFORMA }>;
+
+function aProforma(fila: FilaProforma): Proforma {
+  return {
+    id: fila.id,
+    numero: numeroProforma(fila.serie, fila.correlativo),
+    estado: fila.estado as EstadoProforma,
+    cliente: {
+      id: fila.clienteId,
+      tipoDocumento: fila.clienteTipoDocumento,
+      numeroDocumento: fila.clienteNumeroDocumento,
+      nombre: fila.clienteNombre,
+      direccion: fila.clienteDireccion,
+    },
+    vendedor: fila.vendedor.usuario,
+    moneda: fila.moneda as Moneda,
+    tipoCambio: fila.tipoCambio ? texto(fila.tipoCambio) : null,
+    fechaEmision: dia(fila.fechaEmision),
+    diasVigencia: fila.diasVigencia,
+    fechaVencimiento: dia(fila.fechaVencimiento),
+    condicionPago: fila.condicionPago,
+    tasaIgv: texto(fila.tasaIgv),
+    lineas: fila.lineas.map((linea) => ({
+      productoId: linea.productoId,
+      codigo: linea.codigo,
+      descripcion: linea.descripcion,
+      unidad: linea.unidad as Unidad,
+      cantidad: texto(linea.cantidad),
+      precio: texto(linea.precio),
+      importe: importe(linea.importe),
+    })),
+    gravado: importe(fila.gravado),
+    igv: importe(fila.igv),
+    total: importe(fila.total),
+    actualizadoEn: fila.actualizadoEn.toISOString(),
+  };
+}
+
+/** Cómo queda la proforma en la auditoría, en textos. */
+function fotoAuditoria(proforma: Proforma) {
+  return {
+    numero: proforma.numero,
+    cliente: `${proforma.cliente.numeroDocumento} ${proforma.cliente.nombre}`,
+    moneda: proforma.moneda,
+    tipoCambio: proforma.tipoCambio,
+    diasVigencia: String(proforma.diasVigencia),
+    condicionPago: proforma.condicionPago,
+    lineas: proforma.lineas
+      .map(
+        (l) =>
+          `${l.codigo} ${l.descripcion}: ${formatearCantidad(l.cantidad)} ${l.unidad} × ${l.precio}`,
+      )
+      .join('; '),
+    total: formatearMonto(proforma.total, proforma.moneda),
+  };
+}
+
+/** Datos ya revisados y calculados, listos para guardar. */
+interface Armado {
+  cliente: {
+    id: string;
+    tipoDocumento: string;
+    numeroDocumento: string;
+    nombre: string;
+    direccion: string | null;
+  };
+  lineas: {
+    productoId: string;
+    codigo: string;
+    descripcion: string;
+    unidad: string;
+    cantidad: string;
+    precio: string;
+    importe: string;
+  }[];
+  gravado: string;
+  igv: string;
+  total: string;
+}
+
+@Injectable()
+export class ProformasService {
+  constructor(
+    @Inject(BaseDatosService) private readonly bd: BaseDatosService,
+    @Inject(ConfiguracionProformasService)
+    private readonly configuracion: ConfiguracionProformasService,
+  ) {}
+
+  /** Proformas de la empresa, de la más reciente a la más antigua. */
+  async listar(sesion: SesionValidada, filtro: FiltroProformas): Promise<RespuestaProformas> {
+    const contexto = contextoEmpresa(sesion);
+    const where: Prisma.ProformaWhereInput = {
+      empresaId: contexto.empresaId,
+      ...(filtro.estado ? { estado: filtro.estado } : {}),
+      ...(filtro.vendedorId ? { vendedorId: filtro.vendedorId } : {}),
+      ...(filtro.desde || filtro.hasta
+        ? {
+            fechaEmision: {
+              ...(filtro.desde ? { gte: fecha(filtro.desde) } : {}),
+              ...(filtro.hasta ? { lte: fecha(filtro.hasta) } : {}),
+            },
+          }
+        : {}),
+      ...(filtro.busqueda ? { OR: this.busqueda(filtro.busqueda) } : {}),
+    };
+    return this.bd.enEmpresa(contexto, async (tx) => {
+      const [total, filas, vendedores] = await Promise.all([
+        tx.proforma.count({ where }),
+        tx.proforma.findMany({
+          where,
+          select: {
+            id: true,
+            serie: true,
+            correlativo: true,
+            estado: true,
+            clienteId: true,
+            clienteNombre: true,
+            vendedor: { select: { usuario: { select: { id: true, nombre: true } } } },
+            moneda: true,
+            fechaEmision: true,
+            fechaVencimiento: true,
+            total: true,
+          },
+          orderBy: [{ fechaEmision: 'desc' }, { creadoEn: 'desc' }],
+          skip: (filtro.pagina - 1) * PROFORMAS_POR_PAGINA,
+          take: PROFORMAS_POR_PAGINA,
+        }),
+        tx.proforma.findMany({
+          where: { empresaId: contexto.empresaId },
+          distinct: ['vendedorId'],
+          select: { vendedor: { select: { usuario: { select: { id: true, nombre: true } } } } },
+        }),
+      ]);
+      return {
+        elementos: filas.map((fila): ProformaResumen => ({
+          id: fila.id,
+          numero: numeroProforma(fila.serie, fila.correlativo),
+          estado: fila.estado as EstadoProforma,
+          cliente: { id: fila.clienteId, nombre: fila.clienteNombre },
+          vendedor: fila.vendedor.usuario,
+          moneda: fila.moneda as Moneda,
+          fechaEmision: dia(fila.fechaEmision),
+          fechaVencimiento: dia(fila.fechaVencimiento),
+          total: importe(fila.total),
+        })),
+        total,
+        pagina: filtro.pagina,
+        porPagina: PROFORMAS_POR_PAGINA,
+        vendedores: vendedores
+          .map((v) => v.vendedor.usuario)
+          .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
+      };
+    });
+  }
+
+  async obtener(sesion: SesionValidada, id: string): Promise<Proforma> {
+    const contexto = contextoEmpresa(sesion);
+    return this.bd.enEmpresa(contexto, async (tx) => aProforma(await this.buscar(tx, id)));
+  }
+
+  /** Crea un borrador con el siguiente número de la serie configurada. */
+  async crear(sesion: SesionValidada, datos: DatosProforma): Promise<Proforma> {
+    const contexto = contextoEmpresa(sesion);
+    return this.bd.enEmpresa(contexto, async (tx) => {
+      const configuracion = await this.configuracion.leer(tx, contexto.empresaId);
+      const armado = await this.armar(tx, datos, configuracion.tasaIgv);
+      const correlativo = await siguienteNumero(
+        tx,
+        contexto.empresaId,
+        tipoNumeracion(configuracion.serie),
+      );
+      if (correlativo > NUMERO_PROFORMA_MAXIMO) {
+        throw new BadRequestException(
+          `Se acabaron los números de la serie ${configuracion.serie}: cámbiala en Empresa → Proformas`,
+        );
+      }
+      const emision = diaEnLima(new Date());
+      const { id } = await tx.proforma.create({
+        data: {
+          empresaId: contexto.empresaId,
+          serie: configuracion.serie,
+          correlativo,
+          vendedorId: contexto.usuarioId,
+          fechaEmision: fecha(emision),
+          tasaIgv: configuracion.tasaIgv,
+          ...this.columnas(datos, armado, emision),
+        },
+        select: { id: true },
+      });
+      await this.guardarLineas(tx, contexto, id, armado);
+      const proforma = aProforma(await this.buscar(tx, id));
+      await this.auditar(tx, contexto, id, 'crear_proforma', null, fotoAuditoria(proforma));
+      return proforma;
+    });
+  }
+
+  /**
+   * Edita una proforma en borrador. El vendedor solo edita las suyas; quien tiene
+   * "proformas.editar", también las de otros.
+   */
+  async editar(sesion: SesionValidada, id: string, datos: DatosProforma): Promise<Proforma> {
+    const contexto = contextoEmpresa(sesion);
+    return this.bd.enEmpresa(contexto, async (tx) => {
+      const actual = aProforma(await this.buscar(tx, id, true));
+      if (
+        actual.vendedor.id !== contexto.usuarioId &&
+        !sesion.permisos.includes('proformas.editar')
+      ) {
+        throw new ForbiddenException('Solo puedes editar tus propias proformas');
+      }
+      if (!ESTADOS_EDITABLES.includes(actual.estado)) {
+        throw new ConflictException('Esta proforma ya no se puede editar');
+      }
+      const armado = await this.armar(tx, datos, actual.tasaIgv);
+      await tx.proforma.update({
+        where: { id },
+        data: this.columnas(datos, armado, actual.fechaEmision),
+        select: { id: true },
+      });
+      await tx.proformaLinea.deleteMany({
+        where: { empresaId: contexto.empresaId, proformaId: id },
+      });
+      await this.guardarLineas(tx, contexto, id, armado);
+      const proforma = aProforma(await this.buscar(tx, id));
+      const [anterior, nuevo] = diferencias(fotoAuditoria(actual), fotoAuditoria(proforma));
+      if (Object.keys(nuevo).length > 0) {
+        await this.auditar(tx, contexto, id, 'editar_proforma', anterior, nuevo);
+      }
+      return proforma;
+    });
+  }
+
+  /**
+   * Precio que se propone al agregar un producto: el de la última proforma aprobada a ese
+   * cliente en la misma moneda; si no hay, el precio de lista en esa moneda.
+   */
+  async precioSugerido(
+    sesion: SesionValidada,
+    consulta: ConsultaPrecioSugerido,
+  ): Promise<PrecioSugerido> {
+    const contexto = contextoEmpresa(sesion);
+    return this.bd.enEmpresa(contexto, async (tx) => {
+      const ultima = await tx.proformaLinea.findFirst({
+        where: {
+          empresaId: contexto.empresaId,
+          productoId: consulta.productoId,
+          proforma: {
+            clienteId: consulta.clienteId,
+            moneda: consulta.moneda,
+            estado: { in: [...ESTADOS_CON_PRECIO_DE_REFERENCIA] },
+          },
+        },
+        orderBy: [
+          { proforma: { fechaEmision: 'desc' } },
+          { proforma: { correlativo: 'desc' } },
+          { orden: 'desc' },
+        ],
+        select: {
+          precio: true,
+          proforma: { select: { serie: true, correlativo: true, fechaEmision: true } },
+        },
+      });
+      if (ultima) {
+        return {
+          origen: 'ultima_proforma',
+          precio: texto(ultima.precio),
+          numero: numeroProforma(ultima.proforma.serie, ultima.proforma.correlativo),
+          fechaEmision: dia(ultima.proforma.fechaEmision),
+        };
+      }
+      const producto = await tx.producto.findUnique({
+        where: { id: consulta.productoId },
+        select: { precioLista: true, monedaPrecioLista: true },
+      });
+      if (!producto) throw new NotFoundException('Ese producto no existe en esta empresa');
+      if (producto.precioLista && producto.monedaPrecioLista === consulta.moneda) {
+        return { origen: 'lista', precio: texto(producto.precioLista) };
+      }
+      return { origen: 'ninguno' };
+    });
+  }
+
+  /** Número ("PF01-00000027" o "27"), nombre o documento del cliente. */
+  private busqueda(busqueda: string): Prisma.ProformaWhereInput[] {
+    const condiciones: Prisma.ProformaWhereInput[] = [
+      { clienteNombre: { contains: busqueda, mode: 'insensitive' } },
+      { clienteNumeroDocumento: { contains: busqueda } },
+    ];
+    const numero = /^(?:([A-Za-z0-9]{4})-)?0*(\d{1,8})$/.exec(busqueda.trim());
+    if (numero?.[2]) {
+      condiciones.push({
+        correlativo: Number(numero[2]),
+        ...(numero[1] ? { serie: numero[1].toUpperCase() } : {}),
+      });
+    }
+    return condiciones;
+  }
+
+  /** Revisa cliente y productos de la empresa, copia sus datos y calcula importes y totales. */
+  private async armar(tx: Transaccion, datos: DatosProforma, tasaIgv: string): Promise<Armado> {
+    const cliente = await tx.cliente.findUnique({
+      where: { id: datos.clienteId },
+      select: {
+        id: true,
+        tipoDocumento: true,
+        numeroDocumento: true,
+        nombre: true,
+        direccion: true,
+        activo: true,
+      },
+    });
+    if (!cliente) throw new BadRequestException('El cliente elegido no existe en esta empresa');
+    if (!cliente.activo)
+      throw new BadRequestException(`El cliente ${cliente.nombre} está desactivado`);
+
+    const ids = [...new Set(datos.lineas.map((l) => l.productoId))];
+    const productos = new Map(
+      (
+        await tx.producto.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, codigo: true, nombre: true, unidadBase: true, activo: true },
+        })
+      ).map((p) => [p.id, p]),
+    );
+    const lineas = datos.lineas.map((linea, i) => {
+      const producto = productos.get(linea.productoId);
+      const fila = `Línea ${String(i + 1)}`;
+      if (!producto)
+        throw new BadRequestException(`${fila}: el producto no existe en esta empresa`);
+      if (!producto.activo) {
+        throw new BadRequestException(
+          `${fila}: ${producto.codigo} ${producto.nombre} está desactivado`,
+        );
+      }
+      const error = validarCantidadEnUnidad(linea.cantidad, producto.unidadBase as Unidad);
+      if (error) throw new BadRequestException(`${fila}: ${error}`);
+      return {
+        productoId: producto.id,
+        codigo: producto.codigo,
+        descripcion: producto.nombre,
+        unidad: producto.unidadBase,
+        cantidad: linea.cantidad,
+        precio: linea.precio,
+        importe: importeLinea(linea.cantidad, linea.precio),
+      };
+    });
+    const suma = totales(
+      lineas.map((l) => l.importe),
+      tasaIgv,
+    );
+    return {
+      cliente: {
+        id: cliente.id,
+        tipoDocumento: cliente.tipoDocumento,
+        numeroDocumento: cliente.numeroDocumento,
+        nombre: cliente.nombre,
+        direccion: cliente.direccion,
+      },
+      lineas,
+      ...suma,
+    };
+  }
+
+  /** Columnas que se guardan al crear y al editar. */
+  private columnas(datos: DatosProforma, armado: Armado, emision: string) {
+    return {
+      clienteId: armado.cliente.id,
+      clienteTipoDocumento: armado.cliente.tipoDocumento,
+      clienteNumeroDocumento: armado.cliente.numeroDocumento,
+      clienteNombre: armado.cliente.nombre,
+      clienteDireccion: armado.cliente.direccion,
+      moneda: datos.moneda,
+      tipoCambio: datos.tipoCambio,
+      diasVigencia: datos.diasVigencia,
+      fechaVencimiento: fecha(sumarDias(emision, datos.diasVigencia)),
+      condicionPago: datos.condicionPago,
+      gravado: armado.gravado,
+      igv: armado.igv,
+      total: armado.total,
+    };
+  }
+
+  private async guardarLineas(
+    tx: Transaccion,
+    contexto: ContextoSesion,
+    proformaId: string,
+    armado: Armado,
+  ): Promise<void> {
+    await tx.proformaLinea.createMany({
+      data: armado.lineas.map((linea, orden) => ({
+        empresaId: contexto.empresaId,
+        proformaId,
+        orden,
+        ...linea,
+      })),
+    });
+  }
+
+  private async auditar(
+    tx: Transaccion,
+    contexto: ContextoSesion,
+    id: string,
+    accion: 'crear_proforma' | 'editar_proforma',
+    anterior: Prisma.InputJsonValue | null,
+    nuevo: Prisma.InputJsonValue,
+  ): Promise<void> {
+    await tx.auditoria.create({
+      data: {
+        ...contexto,
+        entidad: 'proforma',
+        entidadId: id,
+        accion,
+        ...(anterior === null ? {} : { valorAnterior: anterior }),
+        valorNuevo: nuevo,
+      },
+      select: { id: true },
+    });
+  }
+
+  /** Busca la proforma en la empresa actual. Con `bloquear`, la reserva hasta terminar. */
+  private async buscar(tx: Transaccion, id: string, bloquear = false): Promise<FilaProforma> {
+    if (bloquear) {
+      await tx.$queryRaw`SELECT 1 FROM lotiva.proformas WHERE id = ${id}::uuid FOR UPDATE`;
+    }
+    const fila = await tx.proforma.findUnique({ where: { id }, select: CAMPOS_PROFORMA });
+    if (!fila) throw new NotFoundException('Esa proforma no existe en esta empresa');
+    return fila;
+  }
+}
