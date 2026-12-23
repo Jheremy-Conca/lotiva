@@ -5,6 +5,7 @@ import {
   Building2,
   ChevronsUpDown,
   Contact,
+  FileText,
   Package,
   House,
   LogOut,
@@ -49,6 +50,7 @@ const ENLACES: Enlace[] = [
   { href: '/', texto: 'Inicio', icono: House, permisos: [] },
   { href: '/clientes', texto: 'Clientes', icono: Contact, permisos: ['clientes.ver'] },
   { href: '/productos', texto: 'Productos', icono: Package, permisos: ['productos.ver'] },
+  { href: '/proformas', texto: 'Proformas', icono: FileText, permisos: ['proformas.ver'] },
   { href: '/empresa', texto: 'Empresa', icono: Building2, permisos: ['empresa.ver'] },
   {
     href: '/usuarios',

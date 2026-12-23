@@ -1,0 +1,178 @@
+import {
+  ETIQUETAS_MONEDAS,
+  formatearCantidad,
+  formatearMonto,
+  normalizarCantidad,
+  proformaSchema,
+  type Proforma,
+} from '@lotiva/shared';
+import { Pencil } from 'lucide-react';
+import Link from 'next/link';
+import { notFound, redirect } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { llamarApi, mensajeDeError } from '@/lib/api';
+import { formatearDia } from '@/lib/formato';
+import { sesionDePagina } from '@/lib/sesion';
+import { Encabezado, Seccion, SinPermiso } from '../../../componentes/marco';
+import { Aviso } from '../../../componentes/ui';
+import { EstadoProformaInsignia } from '../estado-proforma';
+import { puedeEditarProforma } from '../permisos-proforma';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export default async function FichaProforma({ params }: { params: Promise<{ id: string }> }) {
+  const sesion = await sesionDePagina();
+  if (!sesion) return null;
+  if (!sesion.empresaActiva) redirect('/');
+  if (!sesion.permisos.includes('proformas.ver')) return <SinPermiso />;
+
+  const { id } = await params;
+  if (!UUID.test(id)) notFound();
+  const respuesta = await llamarApi(`/proformas/${id}`);
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado === 404) notFound();
+  if (respuesta.estado !== 200) {
+    return (
+      <>
+        <Encabezado titulo="Proforma" />
+        <Aviso tipo="error">{mensajeDeError(respuesta.cuerpo)}</Aviso>
+      </>
+    );
+  }
+  const proforma = proformaSchema.parse(respuesta.cuerpo);
+
+  return (
+    <>
+      <Encabezado titulo={`Proforma ${proforma.numero}`} descripcion={proforma.cliente.nombre}>
+        <div className="flex items-center gap-3">
+          <EstadoProformaInsignia estado={proforma.estado} />
+          {puedeEditarProforma(sesion, proforma) && (
+            <Button asChild>
+              <Link href={`/proformas/${proforma.id}/editar`}>
+                <Pencil />
+                Editar
+              </Link>
+            </Button>
+          )}
+        </div>
+      </Encabezado>
+      <Datos proforma={proforma} />
+      <Lineas proforma={proforma} />
+      <div>
+        <Button variant="ghost" asChild>
+          <Link href="/proformas">Volver a proformas</Link>
+        </Button>
+      </div>
+    </>
+  );
+}
+
+function Datos({ proforma }: { proforma: Proforma }) {
+  const vacio = <span className="text-muted-foreground">—</span>;
+  const vigencia =
+    proforma.diasVigencia === 0
+      ? 'vence el mismo día'
+      : `${String(proforma.diasVigencia)} ${proforma.diasVigencia === 1 ? 'día' : 'días'}`;
+  return (
+    <Seccion titulo="Datos de la proforma">
+      <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[10rem_1fr]">
+        <dt className="text-muted-foreground">Cliente</dt>
+        <dd>
+          <span className="font-medium">{proforma.cliente.nombre}</span>{' '}
+          <span className="text-muted-foreground">
+            {proforma.cliente.tipoDocumento.toUpperCase()} {proforma.cliente.numeroDocumento}
+          </span>
+        </dd>
+        <dt className="text-muted-foreground">Dirección</dt>
+        <dd>{proforma.cliente.direccion ?? vacio}</dd>
+        <dt className="text-muted-foreground">Vendedor</dt>
+        <dd>{proforma.vendedor.nombre}</dd>
+        <dt className="text-muted-foreground">Fecha de emisión</dt>
+        <dd className="tabular-nums">{formatearDia(proforma.fechaEmision)}</dd>
+        <dt className="text-muted-foreground">Vence</dt>
+        <dd className="tabular-nums">
+          {formatearDia(proforma.fechaVencimiento)}{' '}
+          <span className="text-muted-foreground">({vigencia})</span>
+        </dd>
+        <dt className="text-muted-foreground">Moneda</dt>
+        <dd>
+          {ETIQUETAS_MONEDAS[proforma.moneda]}
+          {proforma.tipoCambio && (
+            <span className="text-muted-foreground">
+              {' '}
+              · tipo de cambio {normalizarCantidad(proforma.tipoCambio)}
+            </span>
+          )}
+        </dd>
+        <dt className="text-muted-foreground">Condición de pago</dt>
+        <dd>{proforma.condicionPago ?? vacio}</dd>
+      </dl>
+    </Seccion>
+  );
+}
+
+function Lineas({ proforma }: { proforma: Proforma }) {
+  const tasa = formatearCantidad(normalizarCantidad(proforma.tasaIgv));
+  const monto = (valor: string) => formatearMonto(valor, proforma.moneda);
+  return (
+    <Seccion titulo="Productos">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Código</TableHead>
+            <TableHead>Descripción</TableHead>
+            <TableHead>Unidad</TableHead>
+            <TableHead className="text-right">Cant.</TableHead>
+            <TableHead className="text-right">V. unit. sin IGV</TableHead>
+            <TableHead className="text-right">V. venta</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {proforma.lineas.map((linea, indice) => (
+            <TableRow key={`${linea.productoId}-${String(indice)}`}>
+              <TableCell className="tabular-nums">{linea.codigo}</TableCell>
+              <TableCell>{linea.descripcion}</TableCell>
+              <TableCell>{linea.unidad}</TableCell>
+              <TableCell className="text-right tabular-nums">
+                {formatearCantidad(linea.cantidad)}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {formatearCantidad(normalizarCantidad(linea.precio))}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">{monto(linea.importe)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+        <TableFooter className="tabular-nums">
+          <TableRow>
+            <TableCell colSpan={5} className="text-right">
+              Gravado
+            </TableCell>
+            <TableCell className="text-right">{monto(proforma.gravado)}</TableCell>
+          </TableRow>
+          <TableRow>
+            <TableCell colSpan={5} className="text-right">
+              IGV ({tasa} %)
+            </TableCell>
+            <TableCell className="text-right">{monto(proforma.igv)}</TableCell>
+          </TableRow>
+          <TableRow>
+            <TableCell colSpan={5} className="text-right font-semibold">
+              Total
+            </TableCell>
+            <TableCell className="text-right font-semibold">{monto(proforma.total)}</TableCell>
+          </TableRow>
+        </TableFooter>
+      </Table>
+    </Seccion>
+  );
+}

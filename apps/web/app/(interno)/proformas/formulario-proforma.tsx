@@ -1,0 +1,607 @@
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  ETIQUETAS_MONEDAS,
+  ETIQUETAS_TIPOS_DOCUMENTO,
+  MONEDAS,
+  cantidadSchema,
+  datosProformaSchema,
+  formatearCantidad,
+  formatearMonto,
+  importeLinea,
+  normalizarCantidad,
+  precioSchema,
+  totales,
+  validarCantidadEnUnidad,
+  type ClienteResumen,
+  type DatosProforma,
+  type Moneda,
+  type PrecioSugerido,
+  type ProductoResumen,
+  type Proforma,
+  type Unidad,
+} from '@lotiva/shared';
+import { Trash2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useRef, useState, type KeyboardEvent } from 'react';
+import {
+  Controller,
+  useFieldArray,
+  useForm,
+  useWatch,
+  type Control,
+  type Resolver,
+  type UseFormRegister,
+} from 'react-hook-form';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { formatearDia } from '@/lib/formato';
+import {
+  buscarClientesParaProforma,
+  buscarProductosParaProforma,
+  crearProforma,
+  editarProforma,
+  pedirPrecioSugerido,
+} from '../../acciones';
+import { Aviso, Campo, Seccion } from '../../componentes/ui';
+import { Buscador } from './buscador';
+
+/** Línea en pantalla: lo que se envía más los datos del producto para mostrarla. */
+interface LineaFormulario {
+  /** Solo para la pantalla: identifica la línea aunque cambie de posición. */
+  clave: string;
+  productoId: string;
+  codigo: string;
+  descripcion: string;
+  unidad: Unidad;
+  cantidad: string;
+  precio: string;
+  /** De dónde salió el precio propuesto, para mostrarlo debajo. */
+  sugerencia: string | null;
+}
+
+interface ValoresFormulario {
+  clienteId: string;
+  moneda: Moneda;
+  tipoCambio: string;
+  diasVigencia: string;
+  condicionPago: string;
+  lineas: LineaFormulario[];
+}
+
+interface ClienteElegido {
+  id: string;
+  nombre: string;
+  documento: string;
+}
+
+// El esquema compartido ignora los datos que son solo de pantalla (código, descripción…).
+const resolver = zodResolver(datosProformaSchema) as unknown as Resolver<
+  ValoresFormulario,
+  unknown,
+  DatosProforma
+>;
+
+const campoLinea = <C extends 'cantidad' | 'precio' | 'sugerencia'>(i: number, campo: C) =>
+  `lineas.${String(i)}.${campo}` as `lineas.${number}.${C}`;
+
+function textoSugerencia(sugerido: PrecioSugerido): string {
+  switch (sugerido.origen) {
+    case 'ultima_proforma':
+      return `Último precio a este cliente: ${sugerido.numero} del ${formatearDia(sugerido.fechaEmision)}`;
+    case 'lista':
+      return 'Precio de lista';
+    case 'ninguno':
+      return 'Sin precio anterior: escríbelo';
+  }
+}
+
+function valoresIniciales(
+  proforma: Proforma | undefined,
+  configuracion: { diasVigencia: number },
+): ValoresFormulario {
+  return {
+    clienteId: proforma?.cliente.id ?? '',
+    moneda: proforma?.moneda ?? 'PEN',
+    tipoCambio: proforma?.tipoCambio ?? '',
+    diasVigencia: String(proforma?.diasVigencia ?? configuracion.diasVigencia),
+    condicionPago: proforma?.condicionPago ?? '',
+    lineas: (proforma?.lineas ?? []).map((linea) => ({
+      clave: crypto.randomUUID(),
+      productoId: linea.productoId,
+      codigo: linea.codigo,
+      descripcion: linea.descripcion,
+      unidad: linea.unidad,
+      cantidad: normalizarCantidad(linea.cantidad),
+      precio: normalizarCantidad(linea.precio),
+      sugerencia: null,
+    })),
+  };
+}
+
+/**
+ * Crear o editar una proforma. Pensado para el teclado: buscar el producto, Enter,
+ * cantidad, Enter, precio, Enter y de vuelta a buscar. Ctrl+Enter guarda.
+ * Los totales se calculan con las mismas funciones que la API; la API recalcula al guardar.
+ */
+export function FormularioProforma({
+  proforma,
+  configuracion,
+}: {
+  proforma?: Proforma;
+  configuracion: { tasaIgv: string; diasVigencia: number; condicionesPago: string[] };
+}) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [cliente, setCliente] = useState<ClienteElegido | null>(
+    proforma
+      ? {
+          id: proforma.cliente.id,
+          nombre: proforma.cliente.nombre,
+          documento: `${proforma.cliente.tipoDocumento.toUpperCase()} ${proforma.cliente.numeroDocumento}`,
+        }
+      : null,
+  );
+  const [revisarPrecios, setRevisarPrecios] = useState(false);
+  const buscadorProducto = useRef<HTMLInputElement>(null);
+  const buscadorCliente = useRef<HTMLInputElement>(null);
+  // Una proforma guardada conserva su tasa; una nueva usa la de la configuración.
+  const tasaIgv = proforma?.tasaIgv ?? configuracion.tasaIgv;
+
+  const formulario = useForm<ValoresFormulario, unknown, DatosProforma>({
+    resolver,
+    defaultValues: valoresIniciales(proforma, configuracion),
+  });
+  const { control, register, setValue, getValues, setFocus } = formulario;
+  const { errors, isSubmitting } = formulario.formState;
+  const lineas = useFieldArray({ control, name: 'lineas', keyName: 'idCampo' });
+  const moneda = useWatch({ control, name: 'moneda' });
+
+  const avisarCambioDePrecios = () => {
+    if (getValues('lineas').length > 0) setRevisarPrecios(true);
+  };
+
+  const elegirCliente = (elegido: ClienteResumen) => {
+    if (elegido.id !== cliente?.id) avisarCambioDePrecios();
+    setCliente({
+      id: elegido.id,
+      nombre: elegido.nombre,
+      documento: `${ETIQUETAS_TIPOS_DOCUMENTO[elegido.tipoDocumento]} ${elegido.numeroDocumento}`,
+    });
+    setValue('clienteId', elegido.id, { shouldDirty: true, shouldValidate: true });
+    // Siguiente paso: el primer producto.
+    setTimeout(() => buscadorProducto.current?.focus(), 0);
+  };
+
+  const agregarProducto = (producto: ProductoResumen) => {
+    const clave = crypto.randomUUID();
+    lineas.append(
+      {
+        clave,
+        productoId: producto.id,
+        codigo: producto.codigo,
+        descripcion: producto.nombre,
+        unidad: producto.unidadBase,
+        cantidad: '',
+        precio: '',
+        sugerencia: 'Buscando precio…',
+      },
+      { focusName: `lineas.${String(lineas.fields.length)}.cantidad` },
+    );
+    if (!cliente) return;
+    void pedirPrecioSugerido({ clienteId: cliente.id, productoId: producto.id, moneda })
+      .catch(() => null)
+      .then((respuesta) => {
+        // La línea pudo moverse o borrarse mientras llegaba la respuesta.
+        const indice = getValues('lineas').findIndex((linea) => linea.clave === clave);
+        if (indice < 0) return;
+        if (!respuesta || respuesta.tipo === 'error') {
+          setValue(campoLinea(indice, 'sugerencia'), 'No se pudo buscar el precio: escríbelo');
+          return;
+        }
+        const { sugerido } = respuesta;
+        setValue(campoLinea(indice, 'sugerencia'), textoSugerencia(sugerido));
+        if (sugerido.origen !== 'ninguno' && getValues(campoLinea(indice, 'precio')) === '') {
+          setValue(campoLinea(indice, 'precio'), normalizarCantidad(sugerido.precio), {
+            shouldDirty: true,
+          });
+        }
+      });
+  };
+
+  const guardar = formulario.handleSubmit(async (datos) => {
+    setError(null);
+    const respuesta = proforma
+      ? await editarProforma(proforma.id, datos)
+      : await crearProforma(datos);
+    if (respuesta.tipo === 'error' || !respuesta.proformaId) {
+      setError(respuesta.mensaje);
+      return;
+    }
+    toast.success(respuesta.mensaje);
+    formulario.reset(getValues());
+    router.push(`/proformas/${respuesta.proformaId}`);
+  });
+
+  const errorLineas = errors.lineas?.message ?? errors.lineas?.root?.message;
+
+  return (
+    <form
+      noValidate
+      className="grid gap-6"
+      aria-label={proforma ? `Editar proforma ${proforma.numero}` : 'Nueva proforma'}
+      onSubmit={(evento) => void guardar(evento)}
+      onKeyDown={(evento) => {
+        if (evento.key !== 'Enter') return;
+        if (evento.ctrlKey || evento.metaKey) {
+          evento.preventDefault();
+          void guardar();
+        } else if (evento.target instanceof HTMLInputElement) {
+          // Enter en un campo no guarda: solo Ctrl+Enter o el botón.
+          evento.preventDefault();
+        }
+      }}
+    >
+      {error && <Aviso tipo="error">{error}</Aviso>}
+
+      <Seccion titulo="Cliente y condiciones">
+        <div className="grid items-start gap-x-4 gap-y-4 md:grid-cols-2">
+          <div className="md:col-span-2">
+            {cliente ? (
+              <div className="grid gap-2">
+                <Label htmlFor="proforma-cliente-elegido">Cliente</Label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <output
+                    id="proforma-cliente-elegido"
+                    className="rounded-md border bg-muted/40 px-3 py-1.5 text-sm"
+                  >
+                    <span className="font-medium">{cliente.nombre}</span>{' '}
+                    <span className="text-muted-foreground">{cliente.documento}</span>
+                  </output>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setCliente(null);
+                      setTimeout(() => buscadorCliente.current?.focus(), 0);
+                    }}
+                  >
+                    Cambiar cliente
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Buscador
+                id="proforma-cliente"
+                ref={buscadorCliente}
+                etiqueta="Cliente"
+                placeholder="Escribe el nombre, RUC o DNI"
+                buscar={buscarClientesParaProforma}
+                elegir={elegirCliente}
+                error={errors.clienteId?.message}
+                mostrar={(c) => (
+                  <>
+                    <span className="font-medium">{c.nombre}</span>{' '}
+                    <span className="text-muted-foreground">
+                      {ETIQUETAS_TIPOS_DOCUMENTO[c.tipoDocumento]} {c.numeroDocumento}
+                    </span>
+                  </>
+                )}
+              />
+            )}
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="proforma-moneda">Moneda</Label>
+            <Controller
+              control={control}
+              name="moneda"
+              render={({ field }) => (
+                <Select
+                  value={field.value}
+                  onValueChange={(valor) => {
+                    if (valor !== field.value) avisarCambioDePrecios();
+                    field.onChange(valor);
+                  }}
+                >
+                  <SelectTrigger id="proforma-moneda" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {MONEDAS.map((valor) => (
+                      <SelectItem key={valor} value={valor}>
+                        {ETIQUETAS_MONEDAS[valor]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </div>
+          {moneda === 'USD' ? (
+            <Campo
+              className="mb-0"
+              etiqueta="Tipo de cambio (S/ por US$)"
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="3.750"
+              error={errors.tipoCambio?.message}
+              {...register('tipoCambio')}
+            />
+          ) : (
+            <div className="hidden md:block" />
+          )}
+          <Campo
+            className="mb-0"
+            etiqueta="Días de vigencia"
+            inputMode="numeric"
+            autoComplete="off"
+            error={errors.diasVigencia?.message}
+            {...register('diasVigencia')}
+          />
+          <Campo
+            className="mb-0"
+            etiqueta="Condición de pago"
+            autoComplete="off"
+            list="proforma-condiciones-pago"
+            placeholder={configuracion.condicionesPago[0] ?? 'Por ejemplo, contado'}
+            error={errors.condicionPago?.message}
+            {...register('condicionPago')}
+          />
+          <datalist id="proforma-condiciones-pago">
+            {configuracion.condicionesPago.map((condicion) => (
+              <option key={condicion} value={condicion} />
+            ))}
+          </datalist>
+        </div>
+      </Seccion>
+
+      <Seccion
+        titulo="Productos"
+        descripcion="Cantidad y valor unitario sin IGV en la unidad del producto. Enter pasa al siguiente campo."
+      >
+        {revisarPrecios && (
+          <Aviso tipo="error">
+            Cambiaste el cliente o la moneda: revisa los precios de los productos ya agregados.
+          </Aviso>
+        )}
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[46rem] text-sm">
+            <thead>
+              <tr className="border-b text-left text-muted-foreground">
+                <th className="w-24 py-2 pr-2 font-medium">Código</th>
+                <th className="py-2 pr-2 font-medium">Descripción</th>
+                <th className="w-36 py-2 pr-2 font-medium">Cantidad</th>
+                <th className="w-44 py-2 pr-2 font-medium">V. unit. sin IGV</th>
+                <th className="w-32 py-2 pr-2 text-right font-medium">V. venta</th>
+                <th className="w-10 py-2" />
+              </tr>
+            </thead>
+            <tbody>
+              {lineas.fields.map((campo, indice) => (
+                <FilaLinea
+                  key={campo.idCampo}
+                  indice={indice}
+                  control={control}
+                  register={register}
+                  moneda={moneda}
+                  errores={errors.lineas?.[indice]}
+                  alTerminarCantidad={() => {
+                    setFocus(campoLinea(indice, 'precio'), { shouldSelect: true });
+                  }}
+                  alTerminarPrecio={() => buscadorProducto.current?.focus()}
+                  quitar={() => {
+                    lineas.remove(indice);
+                    buscadorProducto.current?.focus();
+                  }}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-4 max-w-xl">
+          <Buscador
+            id="proforma-producto"
+            ref={buscadorProducto}
+            etiqueta="Agregar producto"
+            placeholder={cliente ? 'Escribe el código o el nombre' : 'Primero elige el cliente'}
+            deshabilitado={!cliente}
+            buscar={buscarProductosParaProforma}
+            elegir={agregarProducto}
+            error={errorLineas}
+            ayuda="Flechas para moverte, Enter para agregar."
+            mostrar={(p) => (
+              <>
+                <span className="tabular-nums text-muted-foreground">{p.codigo}</span>{' '}
+                <span className="font-medium">{p.nombre}</span>{' '}
+                <span className="text-muted-foreground">({p.unidadBase})</span>
+              </>
+            )}
+          />
+        </div>
+        <Totales control={control} tasaIgv={tasaIgv} moneda={moneda} />
+      </Seccion>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" disabled={isSubmitting}>
+          {isSubmitting ? 'Guardando…' : proforma ? 'Guardar cambios' : 'Guardar borrador'}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            router.push(proforma ? `/proformas/${proforma.id}` : '/proformas');
+          }}
+        >
+          Cancelar
+        </Button>
+        <span className="text-sm text-muted-foreground">Ctrl+Enter para guardar</span>
+      </div>
+    </form>
+  );
+}
+
+/** Valor de venta de una línea, o null si la cantidad o el precio no son válidos todavía. */
+function importeDe(cantidad: string, precio: string, unidad: Unidad): string | null {
+  const c = cantidadSchema.safeParse(cantidad);
+  const p = precioSchema.safeParse(precio);
+  if (!c.success || !p.success || validarCantidadEnUnidad(c.data, unidad)) return null;
+  return importeLinea(c.data, p.data);
+}
+
+function FilaLinea({
+  indice,
+  control,
+  register,
+  moneda,
+  errores,
+  alTerminarCantidad,
+  alTerminarPrecio,
+  quitar,
+}: {
+  indice: number;
+  control: Control<ValoresFormulario, unknown, DatosProforma>;
+  register: UseFormRegister<ValoresFormulario>;
+  moneda: Moneda;
+  errores: { cantidad?: { message?: string }; precio?: { message?: string } } | undefined;
+  alTerminarCantidad: () => void;
+  alTerminarPrecio: () => void;
+  quitar: () => void;
+}) {
+  // Cada fila escucha solo sus campos: con cientos de líneas, escribir sigue siendo fluido.
+  const linea = useWatch({ control, name: `lineas.${String(indice)}` as `lineas.${number}` });
+  const importe = importeDe(linea.cantidad, linea.precio, linea.unidad);
+  const errorCantidad =
+    errores?.cantidad?.message ??
+    (cantidadSchema.safeParse(linea.cantidad).success
+      ? (validarCantidadEnUnidad(normalizarCantidad(linea.cantidad), linea.unidad) ?? undefined)
+      : undefined);
+  const idFila = `linea-${String(indice)}`;
+  const descripcion = `${linea.codigo} ${linea.descripcion}`;
+
+  const alPresionar = (siguiente: () => void) => (evento: KeyboardEvent<HTMLInputElement>) => {
+    if (evento.key === 'Enter' && !evento.ctrlKey && !evento.metaKey) {
+      evento.preventDefault();
+      siguiente();
+    }
+  };
+
+  return (
+    <tr className="border-b align-top" aria-label={descripcion}>
+      <td className="py-2 pr-2 tabular-nums">{linea.codigo}</td>
+      <td className="py-2 pr-2">{linea.descripcion}</td>
+      <td className="py-1.5 pr-2">
+        <div className="flex items-center gap-1.5">
+          <Input
+            id={`${idFila}-cantidad`}
+            aria-label={`Cantidad de ${descripcion} en ${linea.unidad}`}
+            inputMode="decimal"
+            autoComplete="off"
+            className="h-8 text-right tabular-nums"
+            aria-invalid={errorCantidad ? true : undefined}
+            aria-describedby={errorCantidad ? `${idFila}-cantidad-error` : undefined}
+            {...register(campoLinea(indice, 'cantidad'))}
+            onKeyDown={alPresionar(alTerminarCantidad)}
+          />
+          <span className="w-10 text-muted-foreground">{linea.unidad}</span>
+        </div>
+        {errorCantidad && (
+          <p id={`${idFila}-cantidad-error`} className="mt-1 text-xs text-destructive">
+            {errorCantidad}
+          </p>
+        )}
+      </td>
+      <td className="py-1.5 pr-2">
+        <Input
+          id={`${idFila}-precio`}
+          aria-label={`Valor unitario sin IGV de ${descripcion}`}
+          inputMode="decimal"
+          autoComplete="off"
+          className="h-8 text-right tabular-nums"
+          aria-invalid={errores?.precio?.message ? true : undefined}
+          aria-describedby={`${idFila}-precio-ayuda`}
+          {...register(campoLinea(indice, 'precio'))}
+          onKeyDown={alPresionar(alTerminarPrecio)}
+        />
+        <p
+          id={`${idFila}-precio-ayuda`}
+          className={
+            errores?.precio?.message
+              ? 'mt-1 text-xs text-destructive'
+              : 'mt-1 text-xs text-muted-foreground'
+          }
+        >
+          {errores?.precio?.message ?? linea.sugerencia}
+        </p>
+      </td>
+      <td className="py-2 pr-2 text-right tabular-nums">
+        {importe ? (
+          formatearMonto(importe, moneda)
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        )}
+      </td>
+      <td className="py-1.5">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-8"
+          aria-label={`Quitar ${descripcion}`}
+          onClick={quitar}
+        >
+          <Trash2 />
+        </Button>
+      </td>
+    </tr>
+  );
+}
+
+function Totales({
+  control,
+  tasaIgv,
+  moneda,
+}: {
+  control: Control<ValoresFormulario, unknown, DatosProforma>;
+  tasaIgv: string;
+  moneda: Moneda;
+}) {
+  const lineas = useWatch({ control, name: 'lineas' });
+  const importes = lineas.map((l) => importeDe(l.cantidad, l.precio, l.unidad));
+  const completos = importes.every((i) => i !== null);
+  const suma = totales(
+    importes.filter((i): i is string => i !== null),
+    tasaIgv,
+  );
+  const tasa = formatearCantidad(normalizarCantidad(tasaIgv));
+
+  return (
+    <dl
+      aria-label="Totales"
+      className="mt-6 ml-auto grid max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm tabular-nums"
+    >
+      <dt className="text-muted-foreground">Gravado</dt>
+      <dd className="text-right">{formatearMonto(suma.gravado, moneda)}</dd>
+      <dt className="text-muted-foreground">IGV ({tasa} %)</dt>
+      <dd className="text-right">{formatearMonto(suma.igv, moneda)}</dd>
+      <dt className="font-semibold">Total</dt>
+      <dd className="text-right font-semibold">{formatearMonto(suma.total, moneda)}</dd>
+      {!completos && (
+        <dd className="col-span-2 text-xs text-muted-foreground">
+          Falta la cantidad o el precio de algún producto.
+        </dd>
+      )}
+    </dl>
+  );
+}
