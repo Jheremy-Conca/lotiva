@@ -1,69 +1,60 @@
-import { NOMBRE_SISTEMA, type Permiso, type RespuestaSesion } from '@lotiva/shared';
-import Link from 'next/link';
+import { NOMBRE_SISTEMA, type RespuestaSesion } from '@lotiva/shared';
+import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
+import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { cerrarSesion } from '../acciones';
-import { Aviso, Boton } from './ui';
+import { BotonTema } from './boton-tema';
+import { MenuLateral } from './menu-lateral';
+import { SelectorEmpresa } from './selector-empresa';
+import { Aviso } from './ui';
 
-const ENLACES: { href: string; texto: string; permisos: Permiso[] }[] = [
-  { href: '/', texto: 'Inicio', permisos: [] },
-  { href: '/empresa', texto: 'Empresa', permisos: ['empresa.ver'] },
-  { href: '/usuarios', texto: 'Usuarios', permisos: ['usuarios.ver', 'usuarios.invitar'] },
-  { href: '/roles', texto: 'Roles', permisos: ['roles.ver'] },
-  { href: '/auditoria', texto: 'Auditoría', permisos: ['auditoria.ver'] },
-];
-
-/** Encabezado con el menú (según permisos) y el botón para salir. */
-export function Marco({ sesion, children }: { sesion?: RespuestaSesion; children: ReactNode }) {
-  const enlaces = ENLACES.filter(
-    (enlace) =>
-      enlace.permisos.length === 0 || enlace.permisos.some((p) => sesion?.permisos.includes(p)),
-  );
+/** Estructura de las pantallas internas: menú lateral, barra superior y contenido. */
+export async function Marco({
+  sesion,
+  children,
+}: {
+  sesion: RespuestaSesion;
+  children: ReactNode;
+}) {
+  // El menú recuerda si quedó abierto o cerrado en computadora.
+  const menuAbierto = (await cookies()).get('sidebar_state')?.value !== 'false';
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3">
-        <nav className="flex items-center gap-5 text-sm">
-          <span className="text-base font-semibold">{NOMBRE_SISTEMA}</span>
-          {sesion?.empresaActiva && (
-            <span className="flex items-center gap-2 border-l border-slate-200 pl-4 font-medium">
-              {sesion.empresaActiva.logoId && (
-                // El logo pasa por la web, que lo pide a la API con la sesión.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={`/empresa/logo?v=${sesion.empresaActiva.logoId}`}
-                  alt=""
-                  className="h-7 w-auto max-w-24 object-contain"
-                />
-              )}
-              {sesion.empresaActiva.nombreComercial ?? sesion.empresaActiva.razonSocial}
-            </span>
-          )}
-          {sesion?.empresaActiva &&
-            enlaces.map((enlace) => (
-              <Link key={enlace.href} href={enlace.href} className="text-slate-700 hover:underline">
-                {enlace.texto}
-              </Link>
-            ))}
-        </nav>
-        <div className="flex items-center gap-3 text-sm">
-          {sesion && <span>{sesion.usuario.nombre}</span>}
-          <form action={cerrarSesion}>
-            <Boton type="submit" variante="secundario">
-              Salir
-            </Boton>
-          </form>
-        </div>
-      </header>
-      <main className="mx-auto max-w-4xl space-y-4 p-6">{children}</main>
-    </div>
+    <SidebarProvider defaultOpen={menuAbierto}>
+      <MenuLateral sesion={sesion} />
+      <SidebarInset>
+        <header className="sticky top-0 z-10 flex h-14 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur">
+          <SidebarTrigger aria-label="Abrir o cerrar el menú" />
+          <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-5" />
+          <span className="font-semibold text-primary">{NOMBRE_SISTEMA}</span>
+          <div className="ml-auto flex min-w-0 items-center gap-2">
+            {sesion.empresas.length > 1 && (
+              <SelectorEmpresa
+                empresas={sesion.empresas}
+                activaId={sesion.empresaActiva?.id ?? null}
+              />
+            )}
+            <BotonTema />
+          </div>
+        </header>
+        <main className="mx-auto w-full max-w-5xl space-y-4 p-4 md:p-6">{children}</main>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }
 
 export function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5">
-      <h2 className="mb-3 text-lg font-semibold">{titulo}</h2>
-      {children}
-    </section>
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">
+          <h2>{titulo}</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
   );
 }
 
@@ -72,7 +63,7 @@ export function SinPermiso({ sesion }: { sesion: RespuestaSesion }) {
   return (
     <Marco sesion={sesion}>
       <Seccion titulo="Sin permiso">
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-muted-foreground">
           Tu rol no permite ver esta pantalla. Si la necesitas, pídeselo a un administrador.
         </p>
       </Seccion>
@@ -80,10 +71,18 @@ export function SinPermiso({ sesion }: { sesion: RespuestaSesion }) {
   );
 }
 
+/** Cuando no se pudo leer la sesión: no hay menú, solo el aviso y la salida. */
 export function ErrorSesion({ mensaje }: { mensaje: string }) {
   return (
-    <Marco>
-      <Aviso tipo="error">{mensaje}</Aviso>
-    </Marco>
+    <main className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
+      <div className="w-full max-w-md space-y-4">
+        <Aviso tipo="error">{mensaje}</Aviso>
+        <form action={cerrarSesion} className="text-center">
+          <Button type="submit" variant="outline">
+            Salir
+          </Button>
+        </form>
+      </div>
+    </main>
   );
 }

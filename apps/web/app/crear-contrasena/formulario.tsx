@@ -44,7 +44,7 @@ export function FormularioContrasena() {
   return (
     <form onSubmit={(evento) => void enviar(evento)}>
       {error && <Aviso tipo="error">{error}</Aviso>}
-      <p className="mb-3 text-sm text-slate-600">
+      <p className="mb-3 text-sm text-muted-foreground">
         Mínimo {LARGO_MINIMO_CONTRASENA} caracteres, con al menos una letra y un número.
       </p>
       <Campo

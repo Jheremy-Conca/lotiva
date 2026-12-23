@@ -44,7 +44,7 @@ export default function RecuperarContrasena() {
         </form>
       )}
       <p className="mt-4 text-center text-sm">
-        <Link href="/iniciar-sesion" className="text-slate-600 underline">
+        <Link href="/iniciar-sesion" className="text-muted-foreground underline">
           Volver a iniciar sesión
         </Link>
       </p>

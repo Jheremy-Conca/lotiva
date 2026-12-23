@@ -32,13 +32,13 @@ export default async function Empresa() {
           <FormularioEmpresa empresa={empresa} />
         ) : (
           <dl className="grid gap-3 text-sm sm:grid-cols-[10rem_1fr]">
-            <dt className="text-slate-600">RUC</dt>
+            <dt className="text-muted-foreground">RUC</dt>
             <dd>{empresa.ruc}</dd>
-            <dt className="text-slate-600">Razón social</dt>
+            <dt className="text-muted-foreground">Razón social</dt>
             <dd>{empresa.razonSocial}</dd>
-            <dt className="text-slate-600">Nombre comercial</dt>
+            <dt className="text-muted-foreground">Nombre comercial</dt>
             <dd>{empresa.nombreComercial ?? '—'}</dd>
-            <dt className="text-slate-600">Dirección</dt>
+            <dt className="text-muted-foreground">Dirección</dt>
             <dd>{empresa.direccion ?? '—'}</dd>
           </dl>
         )}
@@ -49,10 +49,10 @@ export default async function Empresa() {
           <img
             src={`/empresa/logo?v=${empresa.logoId}`}
             alt={`Logo de ${empresa.nombreComercial ?? empresa.razonSocial}`}
-            className="mb-3 h-24 w-auto max-w-64 rounded border border-slate-200 object-contain p-2"
+            className="mb-3 h-24 w-auto max-w-64 rounded border border-border object-contain p-2"
           />
         ) : (
-          <p className="mb-3 text-sm text-slate-600">La empresa todavía no tiene logo.</p>
+          <p className="mb-3 text-sm text-muted-foreground">La empresa todavía no tiene logo.</p>
         )}
         {puedeEditar && <FormularioLogo tieneLogo={empresa.logoId !== null} />}
       </Seccion>

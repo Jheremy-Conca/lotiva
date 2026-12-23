@@ -26,7 +26,7 @@ export default async function Roles() {
 
   return (
     <Marco sesion={sesion}>
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-muted-foreground">
         Los cambios rigen desde la siguiente acción de cada persona y quedan en la auditoría.
       </p>
       {respuestaRolesSchema.parse(cuerpo).map((rol) => (

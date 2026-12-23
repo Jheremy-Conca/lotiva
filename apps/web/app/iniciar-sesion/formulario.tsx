@@ -50,7 +50,7 @@ export function FormularioInicioSesion({ aviso }: { aviso: string | null }) {
         {enviando ? 'Entrando…' : 'Iniciar sesión'}
       </Boton>
       <p className="mt-4 text-center text-sm">
-        <Link href="/recuperar-contrasena" className="text-slate-600 underline">
+        <Link href="/recuperar-contrasena" className="text-muted-foreground underline">
           Olvidé mi contraseña
         </Link>
       </p>

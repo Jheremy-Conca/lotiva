@@ -60,7 +60,7 @@ async function ListaUsuarios({
           name="busqueda"
           defaultValue={filtros.busqueda ?? ''}
           placeholder="Buscar por nombre o correo"
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+          className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
         />
         <Boton type="submit" variante="secundario">
           Buscar
@@ -94,7 +94,7 @@ function Tabla({
 }) {
   if (datos.elementos.length === 0) {
     return (
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-muted-foreground">
         {busqueda ? 'Ningún usuario coincide con la búsqueda.' : 'Todavía no hay usuarios.'}
       </p>
     );
@@ -108,18 +108,18 @@ function Tabla({
 
   return (
     <>
-      <ul className="divide-y divide-slate-200">
+      <ul className="divide-y divide-border">
         {datos.elementos.map((miembro) => (
           <li
             key={miembro.usuarioId}
             className="flex flex-wrap items-center justify-between gap-3 py-3"
           >
-            <div className={miembro.activa ? '' : 'text-slate-400'}>
+            <div className={miembro.activa ? '' : 'text-muted-foreground'}>
               <p className="font-medium">
                 {miembro.nombre}
                 {miembro.usuarioId === miId && <span className="ml-2 text-xs">(tú)</span>}
                 {!miembro.activa && (
-                  <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">
+                  <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                     Desactivado
                   </span>
                 )}
@@ -134,13 +134,13 @@ function Tabla({
                 esUno={miembro.usuarioId === miId}
               />
             ) : (
-              <span className="text-sm text-slate-600">{miembro.rol.nombre}</span>
+              <span className="text-sm text-muted-foreground">{miembro.rol.nombre}</span>
             )}
           </li>
         ))}
       </ul>
       <nav className="mt-4 flex items-center justify-between text-sm" aria-label="Páginas">
-        <span className="text-slate-600">
+        <span className="text-muted-foreground">
           {datos.total} usuarios · página {datos.pagina} de {paginas}
         </span>
         <span className="flex gap-3">
