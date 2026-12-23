@@ -21,6 +21,7 @@ import {
   datosClienteSchema,
   cambioActivoSchema,
   cambioEmpresaSchema,
+  cambioConfiguracionProformasSchema,
   cambioPermisosSchema,
   cambioRolSchema,
   invitacionSchema,
@@ -142,6 +143,16 @@ export async function guardarEmpresa(datos: unknown): Promise<EstadoAccion> {
   // El nombre comercial se ve en el menú: se recargan todas las pantallas.
   revalidatePath('/', 'layout');
   return resultado(respuesta, 'Datos guardados', '/empresa');
+}
+
+export async function guardarConfiguracionProformas(datos: unknown): Promise<EstadoAccion> {
+  const validacion = cambioConfiguracionProformasSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi('/proformas/configuracion', {
+    metodo: 'PUT',
+    cuerpo: validacion.data,
+  });
+  return resultado(respuesta, 'Configuración de proformas guardada', '/empresa');
 }
 
 export async function subirLogo(datos: FormData): Promise<EstadoAccion> {

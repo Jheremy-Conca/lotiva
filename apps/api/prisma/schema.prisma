@@ -27,18 +27,19 @@ model Empresa {
   creadoEn        DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn   DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  roles           Rol[]
-  membresias      Membresia[]
-  rolPermisos     RolPermiso[]
-  auditoria       Auditoria[]
-  usuariosActivos Usuario[]         @relation("EmpresaActiva")
-  clientes        Cliente[]
-  contactos       ClienteContacto[]
-  numeraciones    Numeracion[]
-  categorias      Categoria[]
-  productos       Producto[]
-  presentaciones  Presentacion[]
-  importaciones   Importacion[]
+  roles                  Rol[]
+  membresias             Membresia[]
+  rolPermisos            RolPermiso[]
+  auditoria              Auditoria[]
+  usuariosActivos        Usuario[]               @relation("EmpresaActiva")
+  clientes               Cliente[]
+  contactos              ClienteContacto[]
+  numeraciones           Numeracion[]
+  categorias             Categoria[]
+  productos              Producto[]
+  presentaciones         Presentacion[]
+  importaciones          Importacion[]
+  configuracionProformas ConfiguracionProformas?
 
   @@map("empresas")
   @@schema("lotiva")
@@ -54,7 +55,7 @@ model Usuario {
   creadoEn        DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn   DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  empresaActiva Empresa?    @relation("EmpresaActiva", fields: [empresaActivaId], references: [id])
+  empresaActiva Empresa?      @relation("EmpresaActiva", fields: [empresaActivaId], references: [id])
   membresias    Membresia[]
   auditoria     Auditoria[]
   importaciones Importacion[]
@@ -192,7 +193,7 @@ model ClienteContacto {
 /// quedan huecos si la operación falla.
 model Numeracion {
   empresaId String @map("empresa_id") @db.Uuid
-  /// Serie: "producto" (más adelante, cotizaciones).
+  /// Serie: "producto", o "proforma:PF01" (una por cada serie de proformas).
   tipo      String
   siguiente Int    @default(1)
 
@@ -282,5 +283,24 @@ model Importacion {
 
   @@unique([empresaId, tipo, huella])
   @@map("importaciones")
+  @@schema("lotiva")
+}
+
+/// Configuración de las proformas de cada empresa. Si no hay fila, se usan los valores
+/// iniciales (ver packages/shared). El siguiente número está en `numeraciones`.
+model ConfiguracionProformas {
+  empresaId       String   @id @map("empresa_id") @db.Uuid
+  /// 4 letras o números, por ejemplo PF01.
+  serie           String
+  /// Porcentaje de IGV (confirmar con el contador).
+  tasaIgv         Decimal  @map("tasa_igv") @db.Decimal(5, 2)
+  /// Días hasta el vencimiento. 0 = vence el mismo día.
+  diasVigencia    Int      @map("dias_vigencia")
+  condicionesPago String[] @map("condiciones_pago")
+  actualizadoEn   DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@map("configuraciones_proformas")
   @@schema("lotiva")
 }

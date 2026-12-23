@@ -8,7 +8,7 @@ import type { Transaccion } from '../base-datos/base-datos.service.js';
 export async function siguienteNumero(
   tx: Transaccion,
   empresaId: string,
-  tipo: 'producto',
+  tipo: 'producto' | `proforma:${string}`,
 ): Promise<number> {
   return reservarNumeros(tx, empresaId, tipo, 1);
 }
@@ -20,7 +20,7 @@ export async function siguienteNumero(
 export async function reservarNumeros(
   tx: Transaccion,
   empresaId: string,
-  tipo: 'producto',
+  tipo: 'producto' | `proforma:${string}`,
   cantidad: number,
 ): Promise<number> {
   if (!Number.isInteger(cantidad) || cantidad < 1) throw new Error('Cantidad de números no válida');

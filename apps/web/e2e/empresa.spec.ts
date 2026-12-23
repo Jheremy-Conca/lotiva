@@ -62,3 +62,37 @@ test('sube y quita el logo; rechaza un archivo que no es imagen', async ({ page 
   await expect(page.getByText('La empresa todavía no tiene logo.')).toBeVisible();
   await expect(page.locator('[data-slot=sidebar] img')).toHaveCount(0);
 });
+
+test('configura las proformas: serie, siguiente número y condiciones de pago', async ({ page }) => {
+  await entrar(page, ADMIN_NORTE);
+  await usarEmpresa(page, 'Demo Norte');
+  await abrir(page, '/empresa');
+
+  const guardar = page.getByRole('button', { name: 'Guardar configuración' });
+  await expect(guardar).toBeDisabled();
+
+  const siguiente = page.getByLabel('Siguiente número');
+  const condiciones = page.getByLabel(/Condiciones de pago/);
+  const original = {
+    siguiente: await siguiente.inputValue(),
+    condiciones: await condiciones.inputValue(),
+  };
+
+  // Una serie no válida muestra el error en el formulario.
+  await page.getByLabel(/^Serie/).fill('P-1');
+  await guardar.click();
+  await expect(page.getByText('La serie tiene 4 letras o números')).toBeVisible();
+  await page.getByLabel(/^Serie/).fill('PF01');
+
+  await siguiente.fill('6028');
+  await condiciones.fill('Contado\nCrédito 30 días');
+  await guardar.click();
+  await expect(avisoBreve(page, /guardada/i)).toBeVisible();
+  await expect(page.getByText('PF01-00006028')).toBeVisible();
+
+  // Dejarlo como estaba
+  await siguiente.fill(original.siguiente);
+  await condiciones.fill(original.condiciones);
+  await guardar.click();
+  await expect(guardar).toBeDisabled();
+});

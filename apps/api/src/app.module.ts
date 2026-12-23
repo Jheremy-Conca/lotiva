@@ -7,6 +7,7 @@ import { EmpresaModule } from './empresa/empresa.module.js';
 import { InvitacionesModule } from './invitaciones/invitaciones.module.js';
 import { ImportacionesModule } from './importaciones/importaciones.module.js';
 import { ProductosModule } from './productos/productos.module.js';
+import { ProformasModule } from './proformas/proformas.module.js';
 import { RolesModule } from './roles/roles.module.js';
 import { SaludModule } from './salud/salud.module.js';
 import { UsuariosModule } from './usuarios/usuarios.module.js';
@@ -23,6 +24,7 @@ import { UsuariosModule } from './usuarios/usuarios.module.js';
     ClientesModule,
     ProductosModule,
     ImportacionesModule,
+    ProformasModule,
     SaludModule,
   ],
 })

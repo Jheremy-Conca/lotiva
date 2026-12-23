@@ -1,10 +1,11 @@
-import { datosEmpresaSchema } from '@lotiva/shared';
+import { configuracionProformasSchema, datosEmpresaSchema } from '@lotiva/shared';
 import { redirect } from 'next/navigation';
 import { llamarApi, mensajeDeError } from '@/lib/api';
 import { sesionDePagina } from '@/lib/sesion';
 import { Encabezado, Seccion, SinPermiso } from '../../componentes/marco';
 import { Aviso } from '../../componentes/ui';
 import { FormularioEmpresa, FormularioLogo } from './empresa-cliente';
+import { FormularioProformas, ProximoNumero } from './proformas-cliente';
 
 export default async function Empresa() {
   const sesion = await sesionDePagina();
@@ -23,6 +24,9 @@ export default async function Empresa() {
     );
   }
   const empresa = datosEmpresaSchema.parse(cuerpo);
+  const proformas = await llamarApi('/proformas/configuracion');
+  const configuracion =
+    proformas.estado === 200 ? configuracionProformasSchema.parse(proformas.cuerpo) : null;
   const puedeEditar = sesion.permisos.includes('empresa.editar');
 
   return (
@@ -71,6 +75,27 @@ export default async function Empresa() {
             />
           )}
         </div>
+      </Seccion>
+      <Seccion titulo="Proformas">
+        {!configuracion ? (
+          <Aviso tipo="error">{mensajeDeError(proformas.cuerpo)}</Aviso>
+        ) : (
+          <>
+            <ProximoNumero configuracion={configuracion} />
+            {puedeEditar ? (
+              <FormularioProformas configuracion={configuracion} />
+            ) : (
+              <dl className="grid gap-3 text-sm sm:grid-cols-[12rem_1fr]">
+                <dt className="text-muted-foreground">IGV</dt>
+                <dd>{configuracion.tasaIgv} %</dd>
+                <dt className="text-muted-foreground">Días de vigencia</dt>
+                <dd>{configuracion.diasVigencia}</dd>
+                <dt className="text-muted-foreground">Condiciones de pago</dt>
+                <dd>{configuracion.condicionesPago.join(', ') || '—'}</dd>
+              </dl>
+            )}
+          </>
+        )}
       </Seccion>
     </>
   );
