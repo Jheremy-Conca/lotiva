@@ -1,25 +1,32 @@
 'use client';
 
+import { zodResolver } from '@hookform/resolvers/zod';
+import { inicioSesionSchema } from '@lotiva/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type SubmitEvent } from 'react';
-import { campoTexto } from '../../lib/formulario';
-import { supabaseNavegador } from '../../lib/supabase/navegador';
-import { Aviso, Boton, Campo } from '../componentes/ui';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import type { z } from 'zod';
+import { Button } from '@/components/ui/button';
+import { supabaseNavegador } from '@/lib/supabase/navegador';
+import { Aviso, Campo } from '../componentes/ui';
+
+type Datos = z.input<typeof inicioSesionSchema>;
 
 export function FormularioInicioSesion({ aviso }: { aviso: string | null }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
-  const [enviando, setEnviando] = useState(false);
+  const formulario = useForm<Datos, unknown, z.output<typeof inicioSesionSchema>>({
+    resolver: zodResolver(inicioSesionSchema),
+    defaultValues: { correo: '', contrasena: '' },
+  });
+  const { errors, isSubmitting, isSubmitSuccessful } = formulario.formState;
 
-  async function enviar(evento: SubmitEvent<HTMLFormElement>) {
-    evento.preventDefault();
-    const datos = new FormData(evento.currentTarget);
-    setEnviando(true);
+  const enviar = formulario.handleSubmit(async ({ correo, contrasena }) => {
     setError(null);
     const { error: fallo } = await supabaseNavegador().auth.signInWithPassword({
-      email: campoTexto(datos, 'correo').trim().toLowerCase(),
-      password: campoTexto(datos, 'contrasena'),
+      email: correo,
+      password: contrasena,
     });
     if (fallo) {
       setError(
@@ -27,28 +34,43 @@ export function FormularioInicioSesion({ aviso }: { aviso: string | null }) {
           ? 'Correo o contraseña incorrectos'
           : 'No se pudo iniciar sesión. Vuelve a intentarlo',
       );
-      setEnviando(false);
-      return;
+      // Así el botón vuelve a estar disponible.
+      throw fallo;
     }
     router.replace('/');
     router.refresh();
-  }
+  });
+
+  // Mientras se abre el inicio, el botón sigue diciendo "Entrando…".
+  const entrando = isSubmitting || (isSubmitSuccessful && !error);
 
   return (
-    <form onSubmit={(evento) => void enviar(evento)}>
+    <form
+      onSubmit={(evento) => {
+        enviar(evento).catch(() => undefined);
+      }}
+      noValidate
+    >
       {aviso && <Aviso tipo="error">{aviso}</Aviso>}
       {error && <Aviso tipo="error">{error}</Aviso>}
-      <Campo etiqueta="Correo" name="correo" type="email" autoComplete="email" required autoFocus />
+      <Campo
+        etiqueta="Correo"
+        type="email"
+        autoComplete="email"
+        autoFocus
+        error={errors.correo?.message}
+        {...formulario.register('correo')}
+      />
       <Campo
         etiqueta="Contraseña"
-        name="contrasena"
         type="password"
         autoComplete="current-password"
-        required
+        error={errors.contrasena?.message}
+        {...formulario.register('contrasena')}
       />
-      <Boton type="submit" disabled={enviando} className="mt-2 w-full">
-        {enviando ? 'Entrando…' : 'Iniciar sesión'}
-      </Boton>
+      <Button type="submit" disabled={entrando} className="mt-2 w-full">
+        {entrando ? 'Entrando…' : 'Iniciar sesión'}
+      </Button>
       <p className="mt-4 text-center text-sm">
         <Link href="/recuperar-contrasena" className="text-muted-foreground underline">
           Olvidé mi contraseña

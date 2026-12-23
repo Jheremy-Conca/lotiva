@@ -1,7 +1,6 @@
 'use server';
 
 import {
-  PERMISOS,
   LOGO_TAMANO_MAXIMO,
   cambioActivoSchema,
   cambioEmpresaSchema,
@@ -12,8 +11,8 @@ import {
 } from '@lotiva/shared';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { z } from 'zod';
 import { llamarApi, mensajeDeError, type RespuestaApi } from '../lib/api';
-import { campoTexto } from '../lib/formulario';
 import { supabaseServidor } from '../lib/supabase/servidor';
 
 export async function cerrarSesion(): Promise<void> {
@@ -42,16 +41,19 @@ export async function cambiarEmpresa(
   return { tipo: 'exito', mensaje: '' };
 }
 
-export async function invitar(_previo: EstadoAccion, datos: FormData): Promise<EstadoAccion> {
-  // Se valida aquí para avisar rápido; la API vuelve a validar todo.
-  const validacion = invitacionSchema.safeParse({
-    correo: datos.get('correo'),
-    nombre: datos.get('nombre'),
-    rolCodigo: datos.get('rolCodigo'),
-  });
-  if (!validacion.success) {
-    return { tipo: 'error', mensaje: validacion.error.issues.map((p) => p.message).join('. ') };
-  }
+/** Quita los errores de Zod a una sola frase, para el aviso del formulario. */
+function errorDeValidacion(error: z.ZodError): EstadoAccion {
+  return { tipo: 'error', mensaje: error.issues.map((problema) => problema.message).join('. ') };
+}
+
+const idSchema = z.uuid({ error: 'Identificador no válido' });
+
+// Los formularios ya validan con los mismos esquemas, pero una acción del servidor
+// se puede llamar directo: aquí se vuelve a validar, y la API valida otra vez.
+
+export async function invitar(datos: unknown): Promise<EstadoAccion> {
+  const validacion = invitacionSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
   const { estado, cuerpo } = await llamarApi('/invitaciones', {
     metodo: 'POST',
     cuerpo: validacion.data,
@@ -76,67 +78,56 @@ function resultado(respuesta: RespuestaApi, exito: string, ruta: string): Estado
   return { tipo: 'exito', mensaje: exito };
 }
 
-export async function cambiarRolMiembro(
-  _previo: EstadoAccion,
-  datos: FormData,
-): Promise<EstadoAccion> {
-  const { rolCodigo } = cambioRolSchema.parse({ rolCodigo: campoTexto(datos, 'rolCodigo') });
-  const usuarioId = encodeURIComponent(campoTexto(datos, 'usuarioId'));
-  const respuesta = await llamarApi(`/usuarios/${usuarioId}/rol`, {
+export async function cambiarRolMiembro(usuarioId: string, datos: unknown): Promise<EstadoAccion> {
+  const id = idSchema.safeParse(usuarioId);
+  const validacion = cambioRolSchema.safeParse(datos);
+  if (!id.success) return errorDeValidacion(id.error);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/usuarios/${id.data}/rol`, {
     metodo: 'PUT',
-    cuerpo: { rolCodigo },
+    cuerpo: validacion.data,
   });
   return resultado(respuesta, 'Rol actualizado', '/usuarios');
 }
 
 export async function cambiarActivoMiembro(
-  _previo: EstadoAccion,
-  datos: FormData,
+  usuarioId: string,
+  datos: unknown,
 ): Promise<EstadoAccion> {
-  const { activa } = cambioActivoSchema.parse({ activa: campoTexto(datos, 'activa') === 'si' });
-  const usuarioId = encodeURIComponent(campoTexto(datos, 'usuarioId'));
-  const respuesta = await llamarApi(`/usuarios/${usuarioId}/activo`, {
+  const id = idSchema.safeParse(usuarioId);
+  const validacion = cambioActivoSchema.safeParse(datos);
+  if (!id.success) return errorDeValidacion(id.error);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/usuarios/${id.data}/activo`, {
     metodo: 'PUT',
-    cuerpo: { activa },
+    cuerpo: validacion.data,
   });
+  const { activa } = validacion.data;
   return resultado(respuesta, activa ? 'Usuario reactivado' : 'Usuario desactivado', '/usuarios');
 }
 
-export async function guardarPermisos(
-  _previo: EstadoAccion,
-  datos: FormData,
-): Promise<EstadoAccion> {
-  const marcados = datos.getAll('permisos').filter((valor) => typeof valor === 'string');
-  const { permisos } = cambioPermisosSchema.parse({
-    permisos: marcados.filter((valor) => (PERMISOS as readonly string[]).includes(valor)),
-  });
-  const rolId = encodeURIComponent(campoTexto(datos, 'rolId'));
-  const respuesta = await llamarApi(`/roles/${rolId}/permisos`, {
+export async function guardarPermisos(rolId: string, datos: unknown): Promise<EstadoAccion> {
+  const id = idSchema.safeParse(rolId);
+  const validacion = cambioPermisosSchema.safeParse(datos);
+  if (!id.success) return errorDeValidacion(id.error);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/roles/${id.data}/permisos`, {
     metodo: 'PUT',
-    cuerpo: { permisos },
+    cuerpo: validacion.data,
   });
   return resultado(respuesta, 'Permisos guardados', '/roles');
 }
 
-export async function guardarEmpresa(
-  _previo: EstadoAccion,
-  datos: FormData,
-): Promise<EstadoAccion> {
-  // Se valida aquí para avisar rápido; la API vuelve a validar todo.
-  const validacion = cambioEmpresaSchema.safeParse({
-    razonSocial: campoTexto(datos, 'razonSocial'),
-    nombreComercial: campoTexto(datos, 'nombreComercial'),
-    direccion: campoTexto(datos, 'direccion'),
-  });
-  if (!validacion.success) {
-    return { tipo: 'error', mensaje: validacion.error.issues.map((p) => p.message).join('. ') };
-  }
+export async function guardarEmpresa(datos: unknown): Promise<EstadoAccion> {
+  const validacion = cambioEmpresaSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
   const respuesta = await llamarApi('/empresa', { metodo: 'PUT', cuerpo: validacion.data });
+  // El nombre comercial se ve en el menú: se recargan todas las pantallas.
   revalidatePath('/', 'layout');
   return resultado(respuesta, 'Datos guardados', '/empresa');
 }
 
-export async function subirLogo(_previo: EstadoAccion, datos: FormData): Promise<EstadoAccion> {
+export async function subirLogo(datos: FormData): Promise<EstadoAccion> {
   const archivo = datos.get('logo');
   if (!(archivo instanceof File) || archivo.size === 0) {
     return { tipo: 'error', mensaje: 'Elige un archivo para el logo' };

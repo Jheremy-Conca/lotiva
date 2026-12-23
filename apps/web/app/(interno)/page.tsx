@@ -1,16 +1,15 @@
-import { obtenerSesion } from '../lib/sesion';
-import { ErrorSesion, Marco, Seccion } from './componentes/marco';
+import { sesionDePagina } from '@/lib/sesion';
+import { Encabezado, Seccion } from '../componentes/marco';
 import { ElegirEmpresa } from './inicio-cliente';
 
 export default async function Inicio() {
-  const resultado = await obtenerSesion();
-  if (resultado.tipo === 'error') return <ErrorSesion mensaje={resultado.mensaje} />;
-  const { sesion } = resultado;
+  const sesion = await sesionDePagina();
+  if (!sesion) return null;
   const { empresaActiva } = sesion;
 
   return (
-    <Marco sesion={sesion}>
-      <h1 className="text-2xl font-semibold tracking-tight">Hola, {sesion.usuario.nombre}</h1>
+    <>
+      <Encabezado titulo={`Hola, ${sesion.usuario.nombre}`} />
       {sesion.empresas.length === 0 ? (
         <Seccion titulo="Sin empresa">
           <p className="text-sm text-muted-foreground">
@@ -33,6 +32,6 @@ export default async function Inicio() {
           <ElegirEmpresa empresas={sesion.empresas} activaId={null} />
         </Seccion>
       )}
-    </Marco>
+    </>
   );
 }
