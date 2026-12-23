@@ -4,6 +4,7 @@ import type { Permiso, RespuestaSesion } from '@lotiva/shared';
 import {
   Building2,
   ChevronsUpDown,
+  ClipboardPen,
   Contact,
   FileText,
   Package,
@@ -64,6 +65,12 @@ const ENLACES: Enlace[] = [
     href: '/recepciones',
     texto: 'Recepciones',
     icono: PackageCheck,
+    permisos: ['inventario.ver'],
+  },
+  {
+    href: '/ajustes',
+    texto: 'Ajustes de stock',
+    icono: ClipboardPen,
     permisos: ['inventario.ver'],
   },
   { href: '/proveedores', texto: 'Proveedores', icono: Truck, permisos: ['proveedores.ver'] },

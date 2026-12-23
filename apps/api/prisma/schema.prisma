@@ -52,6 +52,8 @@ model Empresa {
   movimientos            Movimiento[]
   recepciones            Recepcion[]
   recepcionLineas        RecepcionLinea[]
+  ajustes                Ajuste[]
+  ajusteLineas           AjusteLinea[]
 
   @@map("empresas")
   @@schema("lotiva")
@@ -79,6 +81,7 @@ model Usuario {
   recepcionesCreadas  Recepcion[]   @relation("RecepcionCreador")
   recepcionesAnuladas Recepcion[]   @relation("RecepcionAnulador")
   movimientos         Movimiento[]  @relation("MovimientoUsuario")
+  ajustesCreados      Ajuste[]      @relation("AjusteCreador")
 
   @@map("usuarios")
   @@schema("lotiva")
@@ -270,6 +273,7 @@ model Producto {
   costo             CostoProducto?
   movimientos       Movimiento[]
   recepcionLineas   RecepcionLinea[]
+  ajusteLineas      AjusteLinea[]
 
   @@unique([empresaId, codigo])
   @@unique([empresaId, id])
@@ -436,6 +440,7 @@ model Almacen {
   existencias   Existencia[]
   movimientos   Movimiento[]
   recepciones   Recepcion[]
+  ajustes       Ajuste[]
 
   @@unique([empresaId, id])
   @@map("almacenes")
@@ -571,6 +576,7 @@ model Lote {
   existencias     Existencia[]
   movimientos     Movimiento[]
   recepcionLineas RecepcionLinea[]
+  ajusteLineas    AjusteLinea[]
 
   @@unique([empresaId, productoId, codigo])
   @@unique([empresaId, id])
@@ -644,6 +650,7 @@ model Movimiento {
   saldoProducto Decimal  @map("saldo_producto") @db.Decimal(18, 6)
   costoPromedio Decimal  @map("costo_promedio") @db.Decimal(16, 4)
   recepcionId   String?  @map("recepcion_id") @db.Uuid
+  ajusteId      String?  @map("ajuste_id") @db.Uuid
   usuarioId     String   @map("usuario_id") @db.Uuid
   motivo        String?
 
@@ -652,6 +659,7 @@ model Movimiento {
   producto  Producto   @relation(fields: [empresaId, productoId], references: [empresaId, id])
   lote      Lote       @relation(fields: [empresaId, loteId], references: [empresaId, id])
   recepcion Recepcion? @relation(fields: [empresaId, recepcionId], references: [empresaId, id])
+  ajuste    Ajuste?    @relation(fields: [empresaId, ajusteId], references: [empresaId, id])
   usuario   Usuario    @relation("MovimientoUsuario", fields: [usuarioId], references: [id], onDelete: Restrict)
 
   @@unique([secuencia])
@@ -742,5 +750,64 @@ model RecepcionLinea {
   @@unique([recepcionId, orden])
   @@index([empresaId, lineaOrdenId])
   @@map("recepcion_lineas")
+  @@schema("lotiva")
+}
+
+/// Ajuste de stock: inventario inicial, entrada, salida o merma, con motivo.
+/// No se edita ni se borra: un error se corrige con otro ajuste.
+model Ajuste {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId   String   @map("empresa_id") @db.Uuid
+  correlativo Int
+  /// Ver TIPOS_AJUSTE en el paquete compartido.
+  tipo        String
+  almacenId   String   @map("almacen_id") @db.Uuid
+  fecha       DateTime @db.Date
+  motivo      String
+  /// En soles; siempre positivo.
+  costoTotal  Decimal  @map("costo_total") @db.Decimal(16, 2)
+  /// Lo genera la pantalla: el mismo envío repetido devuelve el mismo ajuste.
+  idSolicitud String   @map("id_solicitud") @db.Uuid
+  creadoPorId String   @map("creado_por_id") @db.Uuid
+  creadoEn    DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  empresa     Empresa       @relation(fields: [empresaId], references: [id])
+  almacen     Almacen       @relation(fields: [empresaId, almacenId], references: [empresaId, id])
+  creadoPor   Usuario       @relation("AjusteCreador", fields: [creadoPorId], references: [id], onDelete: Restrict)
+  lineas      AjusteLinea[]
+  movimientos Movimiento[]
+
+  @@unique([empresaId, correlativo])
+  @@unique([empresaId, idSolicitud])
+  @@unique([empresaId, id])
+  @@index([empresaId, fecha(sort: Desc)])
+  @@map("ajustes")
+  @@schema("lotiva")
+}
+
+/// Lo que entró o salió de un lote en un ajuste, con copia del producto.
+model AjusteLinea {
+  id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId     String  @map("empresa_id") @db.Uuid
+  ajusteId      String  @map("ajuste_id") @db.Uuid
+  orden         Int
+  productoId    String  @map("producto_id") @db.Uuid
+  codigo        String
+  descripcion   String
+  /// Unidad base del producto. La cantidad siempre es positiva.
+  unidad        String
+  cantidad      Decimal @db.Decimal(18, 6)
+  loteId        String  @map("lote_id") @db.Uuid
+  /// Soles por unidad base.
+  costoUnitario Decimal @map("costo_unitario") @db.Decimal(16, 4)
+  costoTotal    Decimal @map("costo_total") @db.Decimal(16, 2)
+
+  empresa  Empresa  @relation(fields: [empresaId], references: [id])
+  ajuste   Ajuste   @relation(fields: [empresaId, ajusteId], references: [empresaId, id])
+  producto Producto @relation(fields: [empresaId, productoId], references: [empresaId, id])
+  lote     Lote     @relation(fields: [empresaId, loteId], references: [empresaId, id])
+
+  @@unique([ajusteId, orden])
+  @@map("ajuste_lineas")
   @@schema("lotiva")
 }

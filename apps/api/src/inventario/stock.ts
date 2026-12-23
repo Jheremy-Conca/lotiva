@@ -20,14 +20,22 @@ import type { ContextoSesion, Transaccion } from '../base-datos/base-datos.servi
  */
 
 /** Tipos de movimiento del kardex. La base solo acepta estos. */
-export type TipoMovimiento = 'ingreso_compra' | 'anulacion_compra';
+export type TipoMovimiento =
+  | 'ingreso_compra'
+  | 'anulacion_compra'
+  | 'inventario_inicial'
+  | 'ajuste_entrada'
+  | 'ajuste_salida'
+  | 'merma';
 
 /** Cómo afecta el movimiento al costo promedio del producto. */
 export type EfectoCosto =
   /** Entra a su costo: recalcula el promedio ponderado. */
   | 'ingreso'
   /** Retira un ingreso anulado a su mismo costo: deshace su efecto en el promedio. */
-  | 'retiro_ingreso';
+  | 'retiro_ingreso'
+  /** Sale al costo promedio: el promedio no cambia. */
+  | 'salida';
 
 export interface CostoBloqueado {
   cantidad: string;
@@ -93,6 +101,7 @@ export interface Movimiento {
   /** Soles por unidad base. */
   costoUnitario: string;
   recepcionId?: string;
+  ajusteId?: string;
   motivo?: string;
   /** Mensaje si el lote no tiene stock suficiente, con lo que hay. */
   sinStock?: (disponible: string) => string;
@@ -133,7 +142,14 @@ export async function mover(
   const costoPromedio =
     movimiento.efecto === 'ingreso'
       ? promedioPonderado(costo.cantidad, costo.costoPromedio, absoluta, movimiento.costoUnitario)
-      : promedioTrasRetiro(costo.cantidad, costo.costoPromedio, absoluta, movimiento.costoUnitario);
+      : movimiento.efecto === 'retiro_ingreso'
+        ? promedioTrasRetiro(
+            costo.cantidad,
+            costo.costoPromedio,
+            absoluta,
+            movimiento.costoUnitario,
+          )
+        : costo.costoPromedio;
   const total = costoSalida(absoluta, movimiento.costoUnitario);
 
   await tx.existencia.update({
@@ -163,6 +179,7 @@ export async function mover(
       saldoProducto,
       costoPromedio,
       recepcionId: movimiento.recepcionId ?? null,
+      ajusteId: movimiento.ajusteId ?? null,
       usuarioId: contexto.usuarioId,
       motivo: movimiento.motivo ?? null,
     },

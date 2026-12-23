@@ -239,6 +239,30 @@ describe('órdenes de compra', () => {
       ),
     ).toEqual(['Estado: Emitida → Anulada', 'Motivo: Proveedor sin stock']);
   });
+  it('describe un ajuste de stock', () => {
+    expect(
+      describirCambio(
+        'registrar_ajuste',
+        null,
+        {
+          numero: 'AJ-00000001',
+          tipo: 'Merma',
+          almacen: 'Almacén principal',
+          motivo: 'Envase roto',
+          lineas: 'P-00001 Ácido ficticio: -0.8 kg, lote A',
+          costoTotal: 'S/ 17.92',
+        },
+        ROLES,
+      ),
+    ).toEqual([
+      'Tipo: Merma',
+      'Almacén: Almacén principal',
+      'Motivo: Envase roto',
+      'Productos: P-00001 Ácido ficticio: -0.8 kg, lote A',
+      'Costo total: S/ 17.92',
+    ]);
+  });
+
   it('describe una recepción y su anulación', () => {
     expect(
       describirCambio(
