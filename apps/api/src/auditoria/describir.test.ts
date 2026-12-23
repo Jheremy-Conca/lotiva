@@ -126,4 +126,31 @@ describe('detalle de la auditoría en frases', () => {
       ),
     ).toEqual(['Unidad base: kg → g', 'Presentaciones: (vacío) → Frasco: 500 g']);
   });
+
+  it('precio de lista: puesto, cambiado y quitado por cambio de unidad', () => {
+    expect(
+      describirCambio(
+        'cambiar_precio_lista',
+        { precioLista: null },
+        { precioLista: 'S/ 2.80' },
+        ROLES,
+      ),
+    ).toEqual(['Precio de lista: (vacío) → S/ 2.80']);
+    expect(
+      describirCambio(
+        'cambiar_precio_lista',
+        { precioLista: 'S/ 2.80' },
+        { precioLista: 'US$ 0.9512' },
+        ROLES,
+      ),
+    ).toEqual(['Precio de lista: S/ 2.80 → US$ 0.9512']);
+    expect(
+      describirCambio(
+        'cambiar_precio_lista',
+        { precioLista: 'S/ 42.00' },
+        { precioLista: null, motivo: 'Cambió la unidad base' },
+        ROLES,
+      ),
+    ).toEqual(['Precio de lista: S/ 42.00 → (vacío)', 'Motivo: Cambió la unidad base']);
+  });
 });

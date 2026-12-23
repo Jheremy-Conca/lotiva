@@ -15,6 +15,7 @@ import {
   categoriaSchema,
   datosCategoriaSchema,
   datosProductoSchema,
+  cambioPrecioListaSchema,
   productoSchema,
   clienteDuplicadoSchema,
   clienteSchema,
@@ -303,6 +304,25 @@ export async function cambiarActivoProducto(
   return resultadoProducto(
     respuesta,
     validacion.data.activo ? 'Producto reactivado: {nombre}' : 'Producto desactivado: {nombre}',
+  );
+}
+
+export async function cambiarPrecioLista(
+  productoId: string,
+  datos: unknown,
+): Promise<EstadoProducto> {
+  const id = idSchema.safeParse(productoId);
+  if (!id.success) return errorDeValidacion(id.error);
+  const validacion = cambioPrecioListaSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/productos/${id.data}/precio-lista`, {
+    metodo: 'PUT',
+    // Sin precio, la API lo quita.
+    cuerpo: validacion.data ?? { precio: '', moneda: 'PEN' },
+  });
+  return resultadoProducto(
+    respuesta,
+    validacion.data ? 'Precio de lista guardado: {nombre}' : 'Precio de lista quitado: {nombre}',
   );
 }
 

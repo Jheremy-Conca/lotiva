@@ -54,6 +54,7 @@ const productoExistente: Producto = {
   categoria: { id: '00000000-0000-4000-8000-0000000000f1', nombre: 'Ácidos' },
   unidadBase: 'kg',
   activo: true,
+  precioLista: null,
   presentaciones: [
     {
       id: '00000000-0000-4000-8000-0000000000a1',
@@ -364,6 +365,22 @@ describe('analizarProductos', () => {
     );
     expect(filas[0]?.estado).toBe('sin_cambios');
     expect(operaciones).toEqual([]);
+  });
+
+  it('avisa que se quita el precio de lista si cambia la unidad base', () => {
+    const conPrecio = new Map([
+      ['P-00001', { ...productoExistente, precioLista: { precio: '42', moneda: 'PEN' as const } }],
+    ]);
+    const fila = (unidadBase: string) =>
+      analizarProductos(
+        [filaProducto(2, { codigo: 'P-00001', nombre: 'Ácido cítrico', unidadBase })],
+        conPrecio,
+        categorias,
+        nombres,
+      ).filas[0];
+    expect(fila('g')?.estado).toBe('cambia');
+    expect(fila('g')?.avisos).toEqual(['Cambia la unidad base: se quitará el precio de lista']);
+    expect(fila('kg')?.avisos).toEqual([]);
   });
 
   it('aplica las reglas de unidades aprobadas', () => {

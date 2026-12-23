@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codigoProducto, datosProductoSchema } from './productos.js';
+import { cambioPrecioListaSchema, codigoProducto, datosProductoSchema } from './productos.js';
 
 describe('codigoProducto', () => {
   it('numera P-00001, P-00002…', () => {
@@ -65,5 +65,38 @@ describe('datosProductoSchema', () => {
         .safeParse({ nombre: '', presentaciones: [{ nombre: 'X', cantidad: '0', unidad: 'kg' }] })
         .error?.issues.map((i) => i.path.join('.')),
     ).toEqual(['nombre', 'unidadBase', 'presentaciones.0.cantidad']);
+  });
+});
+
+describe('cambioPrecioListaSchema', () => {
+  const error = (datos: object) =>
+    cambioPrecioListaSchema.safeParse(datos).error?.issues.map((i) => i.message);
+
+  it('guarda el precio sin ceros de sobra y con su moneda', () => {
+    expect(cambioPrecioListaSchema.parse({ precio: '2.80', moneda: 'PEN' })).toEqual({
+      precio: '2.8',
+      moneda: 'PEN',
+    });
+    expect(cambioPrecioListaSchema.parse({ precio: '12,3456', moneda: 'USD' })).toEqual({
+      precio: '12.3456',
+      moneda: 'USD',
+    });
+  });
+
+  it('con el precio vacío, quita el precio de lista', () => {
+    expect(cambioPrecioListaSchema.parse({ precio: '', moneda: 'PEN' })).toBeNull();
+    expect(cambioPrecioListaSchema.parse({ precio: '  ', moneda: 'USD' })).toBeNull();
+    expect(cambioPrecioListaSchema.parse({ precio: null, moneda: 'PEN' })).toBeNull();
+  });
+
+  it('rechaza precios en cero, negativos, con más de 4 decimales o sin moneda', () => {
+    expect(error({ precio: '0', moneda: 'PEN' })).toEqual(['Debe ser mayor que cero']);
+    expect(error({ precio: '-1', moneda: 'PEN' })).toEqual([
+      'Usa solo números en el precio, con hasta 4 decimales',
+    ]);
+    expect(error({ precio: '1.23456', moneda: 'PEN' })).toEqual([
+      'Usa solo números en el precio, con hasta 4 decimales',
+    ]);
+    expect(error({ precio: '1', moneda: 'EUR' })).toEqual(['Elige la moneda']);
   });
 });

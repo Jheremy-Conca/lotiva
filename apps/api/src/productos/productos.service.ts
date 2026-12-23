@@ -3,8 +3,12 @@ import {
   PRODUCTOS_POR_PAGINA,
   codigoProducto,
   convertir,
+  formatearMonto,
   normalizarCantidad,
+  type CambioPrecioLista,
   type DatosProducto,
+  type Moneda,
+  type PrecioLista,
   type FiltroProductos,
   type Producto,
   type ProductoResumen,
@@ -12,7 +16,11 @@ import {
   type Unidad,
 } from '@lotiva/shared';
 import { contextoEmpresa, type SesionValidada } from '../auth/sesion.js';
-import { BaseDatosService, type Transaccion } from '../base-datos/base-datos.service.js';
+import {
+  BaseDatosService,
+  type ContextoSesion,
+  type Transaccion,
+} from '../base-datos/base-datos.service.js';
 import { diferencias } from '../comun/diferencias.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { siguienteNumero } from './numeracion.js';
@@ -22,6 +30,8 @@ const CAMPOS_RESUMEN = {
   codigo: true,
   nombre: true,
   unidadBase: true,
+  precioLista: true,
+  monedaPrecioLista: true,
   activo: true,
   categoria: { select: { id: true, nombre: true } },
   _count: { select: { presentaciones: true } },
@@ -32,6 +42,8 @@ export const CAMPOS_PRODUCTO = {
   codigo: true,
   nombre: true,
   unidadBase: true,
+  precioLista: true,
+  monedaPrecioLista: true,
   activo: true,
   categoria: { select: { id: true, nombre: true } },
   presentaciones: {
@@ -43,6 +55,52 @@ export const CAMPOS_PRODUCTO = {
 type FilaResumen = Prisma.ProductoGetPayload<{ select: typeof CAMPOS_RESUMEN }>;
 type FilaProducto = Prisma.ProductoGetPayload<{ select: typeof CAMPOS_PRODUCTO }>;
 
+function aPrecioLista(fila: {
+  precioLista: Prisma.Decimal | null;
+  monedaPrecioLista: string | null;
+}): PrecioLista | null {
+  if (fila.precioLista === null || fila.monedaPrecioLista === null) return null;
+  // toFixed() evita la notación científica; luego se quitan los ceros de sobra.
+  return {
+    precio: normalizarCantidad(fila.precioLista.toFixed()),
+    moneda: fila.monedaPrecioLista as Moneda,
+  };
+}
+
+/** Cómo queda el precio de lista en la auditoría: "S/ 2.80" o null. */
+export function fotoPrecioLista(precio: PrecioLista | null): { precioLista: string | null } {
+  return { precioLista: precio ? formatearMonto(precio.precio, precio.moneda) : null };
+}
+
+/**
+ * El precio de lista es por la unidad base: si esta cambia, el precio deja de valer
+ * y se quita, con su registro en la auditoría.
+ */
+export async function quitarPrecioSiCambiaUnidad(
+  tx: Transaccion,
+  contexto: ContextoSesion,
+  actual: Producto,
+  unidadNueva: Unidad,
+): Promise<void> {
+  if (actual.precioLista === null || actual.unidadBase === unidadNueva) return;
+  await tx.producto.update({
+    where: { id: actual.id },
+    data: { precioLista: null, monedaPrecioLista: null },
+    select: { id: true },
+  });
+  await tx.auditoria.create({
+    data: {
+      ...contexto,
+      entidad: 'producto',
+      entidadId: actual.id,
+      accion: 'cambiar_precio_lista',
+      valorAnterior: fotoPrecioLista(actual.precioLista),
+      valorNuevo: { ...fotoPrecioLista(null), motivo: 'Cambió la unidad base' },
+    },
+    select: { id: true },
+  });
+}
+
 function aResumen(fila: FilaResumen): ProductoResumen {
   return {
     id: fila.id,
@@ -52,6 +110,7 @@ function aResumen(fila: FilaResumen): ProductoResumen {
     unidadBase: fila.unidadBase as Unidad,
     presentaciones: fila._count.presentaciones,
     activo: fila.activo,
+    precioLista: aPrecioLista(fila),
   };
 }
 
@@ -64,6 +123,7 @@ export function aProducto(fila: FilaProducto): Producto {
     categoria: fila.categoria,
     unidadBase,
     activo: fila.activo,
+    precioLista: aPrecioLista(fila),
     presentaciones: fila.presentaciones.map((presentacion) => {
       // toFixed() evita la notación científica; luego se quitan los ceros de sobra.
       const cantidad = normalizarCantidad(presentacion.cantidad.toFixed());
@@ -176,6 +236,7 @@ export class ProductosService {
       if (datos.categoriaId && datos.categoriaId !== actual.categoria?.id) {
         await this.asegurarCategoria(tx, datos.categoriaId);
       }
+      await quitarPrecioSiCambiaUnidad(tx, contexto, actual, datos.unidadBase);
       await tx.producto.update({
         where: { id },
         data: {
@@ -223,6 +284,38 @@ export class ProductosService {
           accion: activo ? 'reactivar' : 'desactivar',
           valorAnterior: { activo: actual.activo },
           valorNuevo: { activo },
+        },
+        select: { id: true },
+      });
+      return aProducto(await this.buscar(tx, id));
+    });
+  }
+
+  /** Pone, cambia o quita el precio de lista. Si no cambia, no deja registro. */
+  async cambiarPrecioLista(
+    sesion: SesionValidada,
+    id: string,
+    cambio: CambioPrecioLista,
+  ): Promise<Producto> {
+    const contexto = contextoEmpresa(sesion);
+    return this.bd.enEmpresa(contexto, async (tx) => {
+      const actual = aProducto(await this.buscar(tx, id, true));
+      const anterior = fotoPrecioLista(actual.precioLista);
+      const nuevo = fotoPrecioLista(cambio);
+      if (anterior.precioLista === nuevo.precioLista) return actual;
+      await tx.producto.update({
+        where: { id },
+        data: { precioLista: cambio?.precio ?? null, monedaPrecioLista: cambio?.moneda ?? null },
+        select: { id: true },
+      });
+      await tx.auditoria.create({
+        data: {
+          ...contexto,
+          entidad: 'producto',
+          entidadId: id,
+          accion: 'cambiar_precio_lista',
+          valorAnterior: anterior,
+          valorNuevo: nuevo,
         },
         select: { id: true },
       });

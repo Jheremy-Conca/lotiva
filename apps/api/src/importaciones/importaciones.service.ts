@@ -35,6 +35,7 @@ import {
   CAMPOS_PRODUCTO,
   aProducto,
   fotoAuditoria as fotoProducto,
+  quitarPrecioSiCambiaUnidad,
 } from '../productos/productos.service.js';
 import {
   analizarClientes,
@@ -413,6 +414,7 @@ export class ImportacionesService {
         categoria,
         unidadBase: op.datos.unidadBase,
         activo: true,
+        precioLista: null,
         presentaciones: op.datos.presentaciones.map((p) => ({
           ...p,
           id: '',
@@ -454,6 +456,7 @@ export class ImportacionesService {
       if (op.tipo !== 'editar') continue;
       const { id } = op.actual;
       const categoria = categoriaDe(op.categoria);
+      await quitarPrecioSiCambiaUnidad(tx, contexto, op.actual, op.datos.unidadBase);
       await tx.producto.update({
         where: { id },
         data: {

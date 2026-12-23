@@ -152,6 +152,8 @@ test('Vendedor ve productos sin editarlos, y otra empresa no los ve', async ({ p
   await expect(page.getByRole('heading', { level: 1, name: nombre })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Guardar cambios' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Desactivar producto' })).toHaveCount(0);
+  await expect(page.getByText('Sin precio de lista')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Guardar precio' })).toHaveCount(0);
 
   // Desde Demo Norte, ni en la lista ni por el enlace directo
   await usarEmpresa(page, 'Demo Norte');
@@ -159,4 +161,68 @@ test('Vendedor ve productos sin editarlos, y otra empresa no los ve', async ({ p
   await expect(page.getByText('Ningún producto coincide con la búsqueda')).toBeVisible();
   await abrir(page, enlace);
   await expect(page.getByText('Ese producto no existe en esta empresa')).toBeVisible();
+});
+
+test('pone, cambia y quita el precio de lista; cambiar la unidad lo quita', async ({ page }) => {
+  await entrar(page, ADMIN_NORTE);
+  await usarEmpresa(page, 'Demo Norte');
+  const nombre = `Ácido ficticio ${unico()}`;
+
+  await abrir(page, '/productos/nuevo');
+  await page.getByLabel('Nombre').fill(nombre);
+  await page.getByLabel('Unidad base').click();
+  await page.getByRole('option', { name: 'kg (kilogramo)' }).click();
+  await page.getByRole('button', { name: 'Registrar producto' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: nombre })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+
+  // Error junto al campo
+  const precio = page.getByLabel('Precio por kg, sin IGV (vacío = sin precio)');
+  await precio.fill('2.12345');
+  await page.getByRole('button', { name: 'Guardar precio' }).click();
+  await expect(await errorDelCampo(precio)).toHaveText(
+    'Usa solo números en el precio, con hasta 4 decimales',
+  );
+
+  // Precio en soles: se ve en la lista
+  await precio.fill('42');
+  await page.getByRole('button', { name: 'Guardar precio' }).click();
+  await expect(avisoBreve(page, /^Precio de lista guardado: P-\d{5} /)).toBeVisible();
+  await abrir(page, `/productos?busqueda=${encodeURIComponent(nombre)}`);
+  await expect(page.getByRole('row', { name: new RegExp(nombre) })).toContainText('S/ 42.00');
+
+  // Cambiar a dólares
+  await page.getByRole('link', { name: nombre }).click();
+  await page.waitForLoadState('networkidle');
+  await page.getByLabel('Moneda').click();
+  await page.getByRole('option', { name: 'Dólares (US$)' }).click();
+  await precio.fill('11.5');
+  await page.getByRole('button', { name: 'Guardar precio' }).click();
+  await expect(avisoBreve(page, /^Precio de lista guardado/)).toBeVisible();
+  await abrir(page, `/productos?busqueda=${encodeURIComponent(nombre)}`);
+  await expect(page.getByRole('row', { name: new RegExp(nombre) })).toContainText('US$ 11.50');
+
+  // Cambiar la unidad base avisa y quita el precio
+  await page.getByRole('link', { name: nombre }).click();
+  await page.waitForLoadState('networkidle');
+  await page.getByLabel('Unidad base').click();
+  await page.getByRole('option', { name: 'g (gramo)' }).click();
+  await expect(
+    page.getByText('El precio de lista es por kg: al guardar con otra unidad, se quitará.'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(avisoBreve(page, /Cambios guardados/)).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByLabel('Precio por g, sin IGV (vacío = sin precio)')).toHaveValue('');
+
+  // Ponerlo por gramo y luego quitarlo dejando el campo vacío
+  const porGramo = page.getByLabel('Precio por g, sin IGV (vacío = sin precio)');
+  await porGramo.fill('2.8');
+  await page.getByRole('button', { name: 'Guardar precio' }).click();
+  await expect(avisoBreve(page, /^Precio de lista guardado/)).toBeVisible();
+  await porGramo.fill('');
+  await page.getByRole('button', { name: 'Guardar precio' }).click();
+  await expect(avisoBreve(page, /^Precio de lista quitado/)).toBeVisible();
+  await abrir(page, `/productos?busqueda=${encodeURIComponent(nombre)}`);
+  await expect(page.getByRole('row', { name: new RegExp(nombre) })).not.toContainText('S/');
 });

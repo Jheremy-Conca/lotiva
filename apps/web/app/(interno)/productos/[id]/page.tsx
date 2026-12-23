@@ -1,6 +1,7 @@
 import {
   ETIQUETAS_UNIDADES,
   formatearCantidad,
+  formatearMonto,
   productoSchema,
   respuestaCategoriasSchema,
   type Producto,
@@ -22,6 +23,7 @@ import { sesionDePagina } from '@/lib/sesion';
 import { Encabezado, Seccion, SinPermiso } from '../../../componentes/marco';
 import { Aviso } from '../../../componentes/ui';
 import { FormularioProducto } from '../formulario-producto';
+import { FormularioPrecioLista } from '../precio-lista-cliente';
 import { EstadoProducto } from '../productos-cliente';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -64,12 +66,20 @@ export default async function FichaProducto({ params }: { params: Promise<{ id: 
         </div>
       </Encabezado>
       {puedeEditar && categorias?.estado === 200 ? (
-        <FormularioProducto
-          // Tras guardar, se vuelve a montar con los datos guardados.
-          key={JSON.stringify(producto)}
-          producto={producto}
-          categorias={respuestaCategoriasSchema.parse(categorias.cuerpo).filter((c) => c.activa)}
-        />
+        <div className="grid gap-6">
+          <Seccion
+            titulo="Precio de lista"
+            descripcion="Se propone en la proforma cuando a un cliente nunca se le cotizó este producto."
+          >
+            <FormularioPrecioLista producto={producto} />
+          </Seccion>
+          <FormularioProducto
+            // Tras guardar, se vuelve a montar con los datos guardados.
+            key={JSON.stringify(producto)}
+            producto={producto}
+            categorias={respuestaCategoriasSchema.parse(categorias.cuerpo).filter((c) => c.activa)}
+          />
+        </div>
       ) : (
         <SoloLectura producto={producto} />
       )}
@@ -87,6 +97,10 @@ function SoloLectura({ producto }: { producto: Producto }) {
           <dd>{producto.categoria?.nombre ?? 'Sin categoría'}</dd>
           <dt className="text-muted-foreground">Unidad base</dt>
           <dd>{ETIQUETAS_UNIDADES[producto.unidadBase]}</dd>
+          <dt className="text-muted-foreground">Precio de lista</dt>
+          <dd>
+            <PrecioDeLista producto={producto} />
+          </dd>
         </dl>
       </Seccion>
       <Seccion titulo="Presentaciones">
@@ -123,5 +137,17 @@ function SoloLectura({ producto }: { producto: Producto }) {
         </Button>
       </div>
     </div>
+  );
+}
+
+/** "S/ 42.00 por kg, sin IGV" o "Sin precio de lista". */
+function PrecioDeLista({ producto }: { producto: Pick<Producto, 'precioLista' | 'unidadBase'> }) {
+  if (!producto.precioLista)
+    return <span className="text-muted-foreground">Sin precio de lista</span>;
+  return (
+    <span className="tabular-nums">
+      {formatearMonto(producto.precioLista.precio, producto.precioLista.moneda)} por{' '}
+      {producto.unidadBase}, sin IGV
+    </span>
   );
 }
