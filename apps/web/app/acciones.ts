@@ -2,7 +2,13 @@
 
 import {
   LOGO_TAMANO_MAXIMO,
+  cambioActivaCategoriaSchema,
   cambioActivoClienteSchema,
+  cambioActivoProductoSchema,
+  categoriaSchema,
+  datosCategoriaSchema,
+  datosProductoSchema,
+  productoSchema,
   clienteDuplicadoSchema,
   clienteSchema,
   datosClienteSchema,
@@ -220,5 +226,116 @@ export async function cambiarActivoCliente(
   return resultadoCliente(
     respuesta,
     validacion.data.activo ? 'Cliente reactivado: {nombre}' : 'Cliente desactivado: {nombre}',
+  );
+}
+
+// Productos --------------------------------------------------------------------
+
+export interface EstadoProducto extends EstadoAccion {
+  /** Producto guardado. */
+  productoId?: string;
+}
+
+function resultadoProducto(respuesta: RespuestaApi, exito: string): EstadoProducto {
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 200 && respuesta.estado !== 201) {
+    return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  }
+  const producto = productoSchema.parse(respuesta.cuerpo);
+  revalidatePath('/productos');
+  revalidatePath(`/productos/${producto.id}`);
+  return {
+    tipo: 'exito',
+    mensaje: exito.replace('{nombre}', `${producto.codigo} ${producto.nombre}`),
+    productoId: producto.id,
+  };
+}
+
+export async function crearProducto(datos: unknown): Promise<EstadoProducto> {
+  const validacion = datosProductoSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi('/productos', { metodo: 'POST', cuerpo: validacion.data });
+  return resultadoProducto(respuesta, 'Producto registrado: {nombre}');
+}
+
+export async function editarProducto(productoId: string, datos: unknown): Promise<EstadoProducto> {
+  const id = idSchema.safeParse(productoId);
+  if (!id.success) return errorDeValidacion(id.error);
+  const validacion = datosProductoSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/productos/${id.data}`, {
+    metodo: 'PUT',
+    cuerpo: validacion.data,
+  });
+  return resultadoProducto(respuesta, 'Cambios guardados: {nombre}');
+}
+
+export async function cambiarActivoProducto(
+  productoId: string,
+  datos: unknown,
+): Promise<EstadoProducto> {
+  const id = idSchema.safeParse(productoId);
+  if (!id.success) return errorDeValidacion(id.error);
+  const validacion = cambioActivoProductoSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/productos/${id.data}/activo`, {
+    metodo: 'PUT',
+    cuerpo: validacion.data,
+  });
+  return resultadoProducto(
+    respuesta,
+    validacion.data.activo ? 'Producto reactivado: {nombre}' : 'Producto desactivado: {nombre}',
+  );
+}
+
+// Categorías -------------------------------------------------------------------
+
+function resultadoCategoria(respuesta: RespuestaApi, exito: string): EstadoAccion {
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 200 && respuesta.estado !== 201) {
+    return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  }
+  const categoria = categoriaSchema.parse(respuesta.cuerpo);
+  revalidatePath('/productos', 'layout');
+  return { tipo: 'exito', mensaje: exito.replace('{nombre}', categoria.nombre) };
+}
+
+export async function crearCategoria(datos: unknown): Promise<EstadoAccion> {
+  const validacion = datosCategoriaSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi('/categorias', { metodo: 'POST', cuerpo: validacion.data });
+  return resultadoCategoria(respuesta, 'Categoría creada: {nombre}');
+}
+
+export async function renombrarCategoria(
+  categoriaId: string,
+  datos: unknown,
+): Promise<EstadoAccion> {
+  const id = idSchema.safeParse(categoriaId);
+  if (!id.success) return errorDeValidacion(id.error);
+  const validacion = datosCategoriaSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/categorias/${id.data}`, {
+    metodo: 'PUT',
+    cuerpo: validacion.data,
+  });
+  return resultadoCategoria(respuesta, 'Categoría guardada: {nombre}');
+}
+
+export async function cambiarActivaCategoria(
+  categoriaId: string,
+  datos: unknown,
+): Promise<EstadoAccion> {
+  const id = idSchema.safeParse(categoriaId);
+  if (!id.success) return errorDeValidacion(id.error);
+  const validacion = cambioActivaCategoriaSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/categorias/${id.data}/activa`, {
+    metodo: 'PUT',
+    cuerpo: validacion.data,
+  });
+  return resultadoCategoria(
+    respuesta,
+    validacion.data.activa ? 'Categoría reactivada: {nombre}' : 'Categoría desactivada: {nombre}',
   );
 }

@@ -34,6 +34,10 @@ model Empresa {
   usuariosActivos Usuario[]         @relation("EmpresaActiva")
   clientes        Cliente[]
   contactos       ClienteContacto[]
+  numeraciones    Numeracion[]
+  categorias      Categoria[]
+  productos       Producto[]
+  presentaciones  Presentacion[]
 
   @@map("empresas")
   @@schema("lotiva")
@@ -178,5 +182,81 @@ model ClienteContacto {
 
   @@index([empresaId, clienteId])
   @@map("cliente_contactos")
+  @@schema("lotiva")
+}
+
+/// Siguiente número de cada serie de la empresa (por ejemplo, códigos de producto).
+/// Se toma y se aumenta en la misma transacción que crea el registro: no se repiten ni
+/// quedan huecos si la operación falla.
+model Numeracion {
+  empresaId String @map("empresa_id") @db.Uuid
+  /// Serie: "producto" (más adelante, cotizaciones).
+  tipo      String
+  siguiente Int    @default(1)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@id([empresaId, tipo])
+  @@map("numeraciones")
+  @@schema("lotiva")
+}
+
+/// Categoría de productos que define cada empresa.
+model Categoria {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId     String   @map("empresa_id") @db.Uuid
+  nombre        String
+  activa        Boolean  @default(true)
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa   Empresa    @relation(fields: [empresaId], references: [id])
+  productos Producto[]
+
+  @@unique([empresaId, id])
+  @@map("categorias")
+  @@schema("lotiva")
+}
+
+/// Producto (insumo). El código es automático y único por empresa.
+model Producto {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId     String   @map("empresa_id") @db.Uuid
+  codigo        String
+  nombre        String
+  categoriaId   String?  @map("categoria_id") @db.Uuid
+  /// g, kg, ml, L o unidad (ver packages/shared).
+  unidadBase    String   @map("unidad_base")
+  activo        Boolean  @default(true)
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa        Empresa        @relation(fields: [empresaId], references: [id])
+  categoria      Categoria?     @relation(fields: [empresaId, categoriaId], references: [empresaId, id])
+  presentaciones Presentacion[]
+
+  @@unique([empresaId, codigo])
+  @@unique([empresaId, id])
+  @@index([empresaId, nombre])
+  @@map("productos")
+  @@schema("lotiva")
+}
+
+/// Envase o presentación fija de un producto (por ejemplo, "Balde 20 kg").
+model Presentacion {
+  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId  String  @map("empresa_id") @db.Uuid
+  productoId String  @map("producto_id") @db.Uuid
+  orden      Int
+  nombre     String
+  /// En su propia unidad, que debe ser del mismo tipo que la unidad base del producto.
+  cantidad   Decimal @db.Decimal(18, 6)
+  unidad     String
+
+  empresa  Empresa  @relation(fields: [empresaId], references: [id])
+  producto Producto @relation(fields: [empresaId, productoId], references: [empresaId, id])
+
+  @@index([empresaId, productoId])
+  @@map("presentaciones")
   @@schema("lotiva")
 }
