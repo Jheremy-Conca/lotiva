@@ -22,7 +22,7 @@ export function numeroOrdenCompra(correlativo: number): string {
 
 /**
  * Borrador → Emitida → Recibida parcial → Recibida. Se anula desde Borrador o Emitida.
- * Los estados "recibida" los pone la recepción (tarea 4c).
+ * Los estados "recibida" los pone la recepción; anularla los revierte.
  */
 export const ESTADOS_ORDEN_COMPRA = [
   'borrador',
@@ -43,7 +43,8 @@ export const ETIQUETAS_ESTADOS_ORDEN_COMPRA: Readonly<Record<EstadoOrdenCompra, 
 
 /** Una emitida que se edita vuelve a borrador y hay que emitirla de nuevo. */
 export const ESTADOS_EDITABLES_ORDEN_COMPRA: readonly EstadoOrdenCompra[] = ['borrador', 'emitida'];
-/** Con algo recibido ya no se anula la orden: primero se anula la recepción. */
+/** Con algo recibido ya no se anula la orden: primero se anula la recepción.
+ * Una orden que tuvo recepciones (aunque se anularan) ya no se edita. */
 export const ESTADOS_ANULABLES_ORDEN_COMPRA: readonly EstadoOrdenCompra[] = ['borrador', 'emitida'];
 
 const textoOpcional = (largo: number, mensaje: string) =>
@@ -120,6 +121,7 @@ export const anulacionOrdenCompraSchema = z.object({
 const personaSchema = z.object({ id: z.uuid(), nombre: z.string() });
 
 export const lineaOrdenCompraRespuestaSchema = z.object({
+  id: z.uuid(),
   productoId: z.uuid(),
   /** Copia del producto al guardar. */
   codigo: z.string(),

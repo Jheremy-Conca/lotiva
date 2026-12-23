@@ -46,6 +46,12 @@ model Empresa {
   proveedores            Proveedor[]
   ordenesCompra          OrdenCompra[]
   ordenCompraLineas      OrdenCompraLinea[]
+  lotes                  Lote[]
+  existencias            Existencia[]
+  costosProductos        CostoProducto[]
+  movimientos            Movimiento[]
+  recepciones            Recepcion[]
+  recepcionLineas        RecepcionLinea[]
 
   @@map("empresas")
   @@schema("lotiva")
@@ -61,15 +67,18 @@ model Usuario {
   creadoEn        DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn   DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  empresaActiva     Empresa?      @relation("EmpresaActiva", fields: [empresaActivaId], references: [id])
-  membresias        Membresia[]
-  auditoria         Auditoria[]
-  importaciones     Importacion[]
-  proformasEmitidas Proforma[]    @relation("ProformaEmisor")
-  proformasAnuladas Proforma[]    @relation("ProformaAnulador")
-  ordenesCreadas    OrdenCompra[] @relation("OrdenCompraCreador")
-  ordenesEmitidas   OrdenCompra[] @relation("OrdenCompraEmisor")
-  ordenesAnuladas   OrdenCompra[] @relation("OrdenCompraAnulador")
+  empresaActiva       Empresa?      @relation("EmpresaActiva", fields: [empresaActivaId], references: [id])
+  membresias          Membresia[]
+  auditoria           Auditoria[]
+  importaciones       Importacion[]
+  proformasEmitidas   Proforma[]    @relation("ProformaEmisor")
+  proformasAnuladas   Proforma[]    @relation("ProformaAnulador")
+  ordenesCreadas      OrdenCompra[] @relation("OrdenCompraCreador")
+  ordenesEmitidas     OrdenCompra[] @relation("OrdenCompraEmisor")
+  ordenesAnuladas     OrdenCompra[] @relation("OrdenCompraAnulador")
+  recepcionesCreadas  Recepcion[]   @relation("RecepcionCreador")
+  recepcionesAnuladas Recepcion[]   @relation("RecepcionAnulador")
+  movimientos         Movimiento[]  @relation("MovimientoUsuario")
 
   @@map("usuarios")
   @@schema("lotiva")
@@ -256,6 +265,11 @@ model Producto {
   presentaciones    Presentacion[]
   proformaLineas    ProformaLinea[]
   ordenCompraLineas OrdenCompraLinea[]
+  lotes             Lote[]
+  existencias       Existencia[]
+  costo             CostoProducto?
+  movimientos       Movimiento[]
+  recepcionLineas   RecepcionLinea[]
 
   @@unique([empresaId, codigo])
   @@unique([empresaId, id])
@@ -419,6 +433,9 @@ model Almacen {
 
   empresa       Empresa       @relation(fields: [empresaId], references: [id])
   ordenesCompra OrdenCompra[]
+  existencias   Existencia[]
+  movimientos   Movimiento[]
+  recepciones   Recepcion[]
 
   @@unique([empresaId, id])
   @@map("almacenes")
@@ -444,6 +461,7 @@ model Proveedor {
 
   empresa       Empresa       @relation(fields: [empresaId], references: [id])
   ordenesCompra OrdenCompra[]
+  recepciones   Recepcion[]
 
   @@unique([empresaId, tipoDocumento, numeroDocumento])
   @@unique([empresaId, id])
@@ -489,13 +507,14 @@ model OrdenCompra {
   creadoEn                 DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn            DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  empresa    Empresa            @relation(fields: [empresaId], references: [id])
-  proveedor  Proveedor          @relation(fields: [empresaId, proveedorId], references: [empresaId, id])
-  almacen    Almacen            @relation(fields: [empresaId, almacenId], references: [empresaId, id])
-  creadaPor  Usuario            @relation("OrdenCompraCreador", fields: [creadaPorId], references: [id], onDelete: Restrict)
-  emitidaPor Usuario?           @relation("OrdenCompraEmisor", fields: [emitidaPorId], references: [id], onDelete: Restrict)
-  anuladaPor Usuario?           @relation("OrdenCompraAnulador", fields: [anuladaPorId], references: [id], onDelete: Restrict)
-  lineas     OrdenCompraLinea[]
+  empresa     Empresa            @relation(fields: [empresaId], references: [id])
+  proveedor   Proveedor          @relation(fields: [empresaId, proveedorId], references: [empresaId, id])
+  almacen     Almacen            @relation(fields: [empresaId, almacenId], references: [empresaId, id])
+  creadaPor   Usuario            @relation("OrdenCompraCreador", fields: [creadaPorId], references: [id], onDelete: Restrict)
+  emitidaPor  Usuario?           @relation("OrdenCompraEmisor", fields: [emitidaPorId], references: [id], onDelete: Restrict)
+  anuladaPor  Usuario?           @relation("OrdenCompraAnulador", fields: [anuladaPorId], references: [id], onDelete: Restrict)
+  lineas      OrdenCompraLinea[]
+  recepciones Recepcion[]
 
   @@unique([empresaId, correlativo])
   @@unique([empresaId, id])
@@ -525,13 +544,203 @@ model OrdenCompraLinea {
   /// En la unidad de compra. Lo suma la recepción.
   cantidadRecibida Decimal @default(0) @map("cantidad_recibida") @db.Decimal(18, 6)
 
-  empresa     Empresa     @relation(fields: [empresaId], references: [id])
-  ordenCompra OrdenCompra @relation(fields: [empresaId, ordenId], references: [empresaId, id])
-  producto    Producto    @relation(fields: [empresaId, productoId], references: [empresaId, id])
+  empresa     Empresa          @relation(fields: [empresaId], references: [id])
+  ordenCompra OrdenCompra      @relation(fields: [empresaId, ordenId], references: [empresaId, id])
+  producto    Producto         @relation(fields: [empresaId, productoId], references: [empresaId, id])
+  recepciones RecepcionLinea[]
 
   @@unique([ordenId, orden])
   @@unique([empresaId, id])
   @@index([empresaId, productoId])
   @@map("orden_compra_lineas")
+  @@schema("lotiva")
+}
+
+/// Lote de un producto, como lo identifica el proveedor. El código no se repite
+/// en el producto y su vencimiento no cambia. No se borra.
+model Lote {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId   String    @map("empresa_id") @db.Uuid
+  productoId  String    @map("producto_id") @db.Uuid
+  codigo      String
+  vencimiento DateTime? @db.Date
+  creadoEn    DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  empresa         Empresa          @relation(fields: [empresaId], references: [id])
+  producto        Producto         @relation(fields: [empresaId, productoId], references: [empresaId, id])
+  existencias     Existencia[]
+  movimientos     Movimiento[]
+  recepcionLineas RecepcionLinea[]
+
+  @@unique([empresaId, productoId, codigo])
+  @@unique([empresaId, id])
+  @@map("lotes")
+  @@schema("lotiva")
+}
+
+/// Stock de un lote en un almacén, en la unidad base del producto. Nunca negativo.
+/// Solo lo cambia un movimiento del kardex, en la misma transacción y con la fila bloqueada.
+model Existencia {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId     String   @map("empresa_id") @db.Uuid
+  almacenId     String   @map("almacen_id") @db.Uuid
+  productoId    String   @map("producto_id") @db.Uuid
+  loteId        String   @map("lote_id") @db.Uuid
+  cantidad      Decimal  @db.Decimal(18, 6)
+  /// Primer ingreso del lote a este almacén: ordena la salida (primero en entrar, primero en salir).
+  ingresadoEn   DateTime @default(now()) @map("ingresado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa  Empresa  @relation(fields: [empresaId], references: [id])
+  almacen  Almacen  @relation(fields: [empresaId, almacenId], references: [empresaId, id])
+  producto Producto @relation(fields: [empresaId, productoId], references: [empresaId, id])
+  lote     Lote     @relation(fields: [empresaId, loteId], references: [empresaId, id])
+
+  @@unique([empresaId, almacenId, loteId])
+  @@index([empresaId, productoId])
+  @@map("existencias")
+  @@schema("lotiva")
+}
+
+/// Stock total y costo promedio ponderado de un producto (todos los almacenes), en soles
+/// por unidad base. Su fila se bloquea antes de mover stock del producto.
+model CostoProducto {
+  empresaId     String   @map("empresa_id") @db.Uuid
+  productoId    String   @map("producto_id") @db.Uuid
+  cantidad      Decimal  @db.Decimal(18, 6)
+  costoPromedio Decimal  @map("costo_promedio") @db.Decimal(16, 4)
+  actualizadoEn DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa  Empresa  @relation(fields: [empresaId], references: [id])
+  producto Producto @relation(fields: [empresaId, productoId], references: [empresaId, id])
+
+  @@id([empresaId, productoId])
+  @@map("costos_productos")
+  @@schema("lotiva")
+}
+
+/// Movimiento del kardex. Inmutable: un error se corrige con otro movimiento.
+/// Guarda los saldos que dejó, para ver el kardex sin recalcular.
+model Movimiento {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Orden en que ocurrieron los movimientos.
+  secuencia     BigInt   @default(autoincrement())
+  empresaId     String   @map("empresa_id") @db.Uuid
+  fecha         DateTime @default(now()) @db.Timestamptz(3)
+  /// Ver TIPOS_MOVIMIENTO en la migración.
+  tipo          String
+  almacenId     String   @map("almacen_id") @db.Uuid
+  productoId    String   @map("producto_id") @db.Uuid
+  loteId        String   @map("lote_id") @db.Uuid
+  /// Unidad base del producto. Positiva entra, negativa sale.
+  unidad        String
+  cantidad      Decimal  @db.Decimal(18, 6)
+  /// Soles por unidad base.
+  costoUnitario Decimal  @map("costo_unitario") @db.Decimal(16, 4)
+  /// Soles; mismo signo que la cantidad.
+  costoTotal    Decimal  @map("costo_total") @db.Decimal(16, 2)
+  /// Saldos después del movimiento: del lote en el almacén y del producto en la empresa.
+  saldoLote     Decimal  @map("saldo_lote") @db.Decimal(18, 6)
+  saldoProducto Decimal  @map("saldo_producto") @db.Decimal(18, 6)
+  costoPromedio Decimal  @map("costo_promedio") @db.Decimal(16, 4)
+  recepcionId   String?  @map("recepcion_id") @db.Uuid
+  usuarioId     String   @map("usuario_id") @db.Uuid
+  motivo        String?
+
+  empresa   Empresa    @relation(fields: [empresaId], references: [id])
+  almacen   Almacen    @relation(fields: [empresaId, almacenId], references: [empresaId, id])
+  producto  Producto   @relation(fields: [empresaId, productoId], references: [empresaId, id])
+  lote      Lote       @relation(fields: [empresaId, loteId], references: [empresaId, id])
+  recepcion Recepcion? @relation(fields: [empresaId, recepcionId], references: [empresaId, id])
+  usuario   Usuario    @relation("MovimientoUsuario", fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@unique([secuencia])
+  @@index([empresaId, productoId, secuencia])
+  @@index([empresaId, loteId])
+  @@map("movimientos")
+  @@schema("lotiva")
+}
+
+/// Recepción de una orden de compra. Guarda copia del proveedor y de los productos.
+/// No se borra: se anula, con un movimiento que retira lo que ingresó.
+model Recepcion {
+  id                       String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId                String    @map("empresa_id") @db.Uuid
+  correlativo              Int
+  /// "registrada" o "anulada".
+  estado                   String    @default("registrada")
+  ordenId                  String    @map("orden_id") @db.Uuid
+  proveedorId              String    @map("proveedor_id") @db.Uuid
+  proveedorTipoDocumento   String    @map("proveedor_tipo_documento")
+  proveedorNumeroDocumento String    @map("proveedor_numero_documento")
+  proveedorNombre          String    @map("proveedor_nombre")
+  almacenId                String    @map("almacen_id") @db.Uuid
+  fecha                    DateTime  @db.Date
+  factura                  String?
+  guia                     String?
+  /// Moneda de la orden. El costo se guarda en soles con este tipo de cambio.
+  moneda                   String
+  tipoCambio               Decimal?  @map("tipo_cambio") @db.Decimal(7, 3)
+  notas                    String?
+  /// En soles.
+  costoTotal               Decimal   @map("costo_total") @db.Decimal(16, 2)
+  /// Lo genera la pantalla: el mismo envío repetido devuelve la misma recepción.
+  idSolicitud              String    @map("id_solicitud") @db.Uuid
+  creadaPorId              String    @map("creada_por_id") @db.Uuid
+  creadoEn                 DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  anuladaPorId             String?   @map("anulada_por_id") @db.Uuid
+  anuladaEn                DateTime? @map("anulada_en") @db.Timestamptz(3)
+  motivoAnulacion          String?   @map("motivo_anulacion")
+
+  empresa     Empresa          @relation(fields: [empresaId], references: [id])
+  orden       OrdenCompra      @relation(fields: [empresaId, ordenId], references: [empresaId, id])
+  proveedor   Proveedor        @relation(fields: [empresaId, proveedorId], references: [empresaId, id])
+  almacen     Almacen          @relation(fields: [empresaId, almacenId], references: [empresaId, id])
+  creadaPor   Usuario          @relation("RecepcionCreador", fields: [creadaPorId], references: [id], onDelete: Restrict)
+  anuladaPor  Usuario?         @relation("RecepcionAnulador", fields: [anuladaPorId], references: [id], onDelete: Restrict)
+  lineas      RecepcionLinea[]
+  movimientos Movimiento[]
+
+  @@unique([empresaId, correlativo])
+  @@unique([empresaId, idSolicitud])
+  @@unique([empresaId, id])
+  @@index([empresaId, fecha(sort: Desc)])
+  @@index([empresaId, ordenId])
+  @@map("recepciones")
+  @@schema("lotiva")
+}
+
+/// Lo recibido de una línea de la orden en un lote.
+model RecepcionLinea {
+  id             String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId      String  @map("empresa_id") @db.Uuid
+  recepcionId    String  @map("recepcion_id") @db.Uuid
+  orden          Int
+  lineaOrdenId   String  @map("linea_orden_id") @db.Uuid
+  productoId     String  @map("producto_id") @db.Uuid
+  codigo         String
+  descripcion    String
+  /// Unidad de compra y cantidad recibida en ella.
+  unidad         String
+  cantidad       Decimal @db.Decimal(18, 6)
+  /// Precio de la orden por la unidad de compra, en su moneda.
+  precio         Decimal @db.Decimal(16, 4)
+  /// Unidad base del producto y lo que sumó al stock.
+  unidadProducto String  @map("unidad_producto")
+  cantidadBase   Decimal @map("cantidad_base") @db.Decimal(18, 6)
+  /// Soles por unidad base.
+  costoUnitario  Decimal @map("costo_unitario") @db.Decimal(16, 4)
+  costoTotal     Decimal @map("costo_total") @db.Decimal(16, 2)
+  loteId         String  @map("lote_id") @db.Uuid
+
+  empresa    Empresa          @relation(fields: [empresaId], references: [id])
+  recepcion  Recepcion        @relation(fields: [empresaId, recepcionId], references: [empresaId, id])
+  lineaOrden OrdenCompraLinea @relation(fields: [empresaId, lineaOrdenId], references: [empresaId, id])
+  producto   Producto         @relation(fields: [empresaId, productoId], references: [empresaId, id])
+  lote       Lote             @relation(fields: [empresaId, loteId], references: [empresaId, id])
+
+  @@unique([recepcionId, orden])
+  @@index([empresaId, lineaOrdenId])
+  @@map("recepcion_lineas")
   @@schema("lotiva")
 }

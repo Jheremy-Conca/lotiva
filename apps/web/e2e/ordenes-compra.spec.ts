@@ -1,44 +1,19 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import {
   abrir,
   ADMIN_NORTE,
   ADMIN_SUR,
   avisoBreve,
+  crearProductoEnGramos,
+  crearProveedor,
+  elegir,
   entrar,
   menu,
-  rucFicticio,
   unico,
   usarEmpresa,
 } from './ayudas';
 
 // Van en Demo Sur, como las proformas: allí el IGV queda en 18 %.
-
-async function crearProveedor(page: Page): Promise<string> {
-  const ruc = rucFicticio();
-  const nombre = `Proveedor OC ${ruc}`;
-  await abrir(page, '/proveedores/nuevo');
-  await page.getByLabel('Número de RUC').fill(ruc);
-  await page.getByLabel('Razón social').fill(nombre);
-  await page.getByRole('button', { name: 'Registrar proveedor' }).click();
-  await expect(avisoBreve(page, `Proveedor registrado: ${nombre}`)).toBeVisible();
-  return nombre;
-}
-
-async function crearProductoEnGramos(page: Page, nombre: string) {
-  await abrir(page, '/productos/nuevo');
-  await page.getByLabel('Nombre').fill(nombre);
-  await page.getByLabel('Unidad base').click();
-  await page.getByRole('option', { name: 'g (gramo)' }).click();
-  await page.getByRole('button', { name: 'Registrar producto' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: nombre })).toBeVisible();
-}
-
-async function elegir(page: Page, buscador: string, texto: string) {
-  const campo = page.getByRole('combobox', { name: buscador });
-  await campo.fill(texto);
-  await expect(page.getByRole('option', { name: new RegExp(texto) })).toBeVisible();
-  await campo.press('Enter');
-}
 
 test('crea, emite y anula una orden de compra comprando en kg un producto en g', async ({
   page,

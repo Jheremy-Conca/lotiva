@@ -46,6 +46,9 @@ import {
   datosOrdenCompraSchema,
   emisionOrdenCompraSchema,
   ordenCompraSchema,
+  anulacionRecepcionSchema,
+  datosRecepcionSchema,
+  recepcionSchema,
   respuestaProveedoresSchema,
   type ProveedorResumen,
   type ClienteResumen,
@@ -793,4 +796,46 @@ export async function anularOrdenCompra(
   const validacion = anulacionOrdenCompraSchema.safeParse(datos);
   if (!validacion.success) return errorDeValidacion(validacion.error);
   return cambiarEstadoOrdenCompra(ordenId, 'anular', validacion.data, 'Orden anulada: {numero}');
+}
+
+export interface EstadoRecepcion extends EstadoAccion {
+  /** Recepción registrada o anulada. */
+  recepcionId?: string;
+}
+
+function resultadoRecepcion(respuesta: RespuestaApi, exito: string): EstadoRecepcion {
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 200 && respuesta.estado !== 201) {
+    return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  }
+  const recepcion = recepcionSchema.parse(respuesta.cuerpo);
+  revalidatePath('/recepciones', 'layout');
+  revalidatePath('/ordenes-compra', 'layout');
+  return {
+    tipo: 'exito',
+    mensaje: exito.replace('{numero}', recepcion.numero),
+    recepcionId: recepcion.id,
+  };
+}
+
+export async function crearRecepcion(datos: unknown): Promise<EstadoRecepcion> {
+  const validacion = datosRecepcionSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi('/recepciones', { metodo: 'POST', cuerpo: validacion.data });
+  return resultadoRecepcion(respuesta, 'Recepción registrada: {numero}');
+}
+
+export async function anularRecepcion(
+  recepcionId: string,
+  datos: unknown,
+): Promise<EstadoRecepcion> {
+  const id = idSchema.safeParse(recepcionId);
+  if (!id.success) return errorDeValidacion(id.error);
+  const validacion = anulacionRecepcionSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/recepciones/${id.data}/anular`, {
+    metodo: 'POST',
+    cuerpo: validacion.data,
+  });
+  return resultadoRecepcion(respuesta, 'Recepción anulada: {numero}');
 }

@@ -62,3 +62,31 @@ Se agregó el rol base **Almacén** a cada empresa. Cada tarea suma sus permisos
   muestran costos. El rol Almacén recibirá desde la pantalla de recepción (4c).
 - **Sin PDF por ahora:** no se pidió. Se puede agregar si la empresa envía la orden al
   proveedor desde el sistema.
+
+## 4c — Recepción de compras
+
+- **Número:** RC-00000001, correlativo por empresa. Fecha: el día de Lima en que se registra.
+- **Qué se recibe:** una orden Emitida o Recibida parcial. Cada línea de la orden puede
+  llegar en uno o varios lotes, con cantidad (en la unidad de compra), código de lote y
+  vencimiento opcional. No se recibe más de lo que falta. Se pide la factura o la guía.
+- **Lotes:** el código es único por producto (en mayúsculas). Si el lote ya existe, debe
+  traer el mismo vencimiento.
+- **Stock:** por lote y almacén, en la unidad del producto (2 kg de un producto en g suman
+  2,000 g). Nunca queda negativo: lo revisa la API y también la base de datos.
+- **Costo promedio ponderado:** por producto (todos los almacenes), en soles por unidad del
+  producto, con 4 decimales. En dólares se usa el tipo de cambio de la recepción (por defecto,
+  el de la orden). Ejemplos 1 y 4 aprobados, como pruebas.
+- **Kardex:** cada recepción deja un movimiento por línea, que no se edita ni se borra, con
+  los saldos que dejó (del lote y del producto) y el costo promedio.
+- **Al mismo tiempo:** el movimiento y el stock se guardan juntos, con las filas bloqueadas
+  y siempre en el mismo orden (documento → producto → lote). Dos recepciones a la vez no
+  reciben de más ni dejan mal el promedio. El mismo envío repetido devuelve la misma
+  recepción (la pantalla manda un identificador de solicitud).
+- **Orden de compra:** pasa a Recibida parcial o Recibida según lo recibido. Una orden con
+  recepciones (aunque se anulen) ya no se edita.
+- **Anular:** con motivo, Administrador o Encargado. Retira del stock lo que ingresó, a su
+  mismo costo (el promedio vuelve a como estaba si no hubo otros movimientos), y la orden
+  vuelve a tenerlo por recibir. Si parte del lote ya salió, no se puede anular.
+- **Quién:** Administrador, Encargado y Almacén reciben; solo Administrador y Encargado ven
+  costos (a los demás la API no se los envía). Todos ven la lista de recepciones.
+- **Pendiente para 4f:** consultar el stock por almacén y lote, y el kardex en pantalla.
