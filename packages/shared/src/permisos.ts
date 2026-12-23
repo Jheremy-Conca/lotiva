@@ -15,6 +15,7 @@ export const PERMISOS = [
   'clientes.editar',
   'productos.ver',
   'productos.editar',
+  'importaciones.usar',
 ] as const;
 
 export type Permiso = (typeof PERMISOS)[number];
@@ -33,6 +34,7 @@ export const ETIQUETAS_PERMISOS: Readonly<Record<Permiso, string>> = {
   'clientes.editar': 'Crear y editar clientes',
   'productos.ver': 'Ver productos',
   'productos.editar': 'Crear y editar productos y categorías',
+  'importaciones.usar': 'Importar clientes y productos desde Excel',
 };
 
 /** El rol Administrador siempre tiene todos los permisos y no se puede cambiar. */
@@ -60,6 +62,7 @@ export const ROLES_BASE: Readonly<
       'clientes.editar',
       'productos.ver',
       'productos.editar',
+      'importaciones.usar',
     ],
   },
   vendedor: {

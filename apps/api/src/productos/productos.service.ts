@@ -13,6 +13,7 @@ import {
 } from '@lotiva/shared';
 import { contextoEmpresa, type SesionValidada } from '../auth/sesion.js';
 import { BaseDatosService, type Transaccion } from '../base-datos/base-datos.service.js';
+import { diferencias } from '../comun/diferencias.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { siguienteNumero } from './numeracion.js';
 
@@ -26,7 +27,7 @@ const CAMPOS_RESUMEN = {
   _count: { select: { presentaciones: true } },
 } as const satisfies Prisma.ProductoSelect;
 
-const CAMPOS_PRODUCTO = {
+export const CAMPOS_PRODUCTO = {
   id: true,
   codigo: true,
   nombre: true,
@@ -54,7 +55,7 @@ function aResumen(fila: FilaResumen): ProductoResumen {
   };
 }
 
-function aProducto(fila: FilaProducto): Producto {
+export function aProducto(fila: FilaProducto): Producto {
   const unidadBase = fila.unidadBase as Unidad;
   return {
     id: fila.id,
@@ -79,7 +80,7 @@ function aProducto(fila: FilaProducto): Producto {
 }
 
 /** Cómo queda el producto en la auditoría, en textos. */
-function fotoAuditoria(producto: Producto) {
+export function fotoAuditoria(producto: Producto) {
   return {
     codigo: producto.codigo,
     nombre: producto.nombre,
@@ -89,20 +90,6 @@ function fotoAuditoria(producto: Producto) {
       .map((p) => `${p.nombre}: ${p.cantidad} ${p.unidad}`)
       .join('; '),
   };
-}
-
-type Foto = ReturnType<typeof fotoAuditoria>;
-
-function diferencias(antes: Foto, despues: Foto): [Partial<Foto>, Partial<Foto>] {
-  const anterior: Record<string, unknown> = {};
-  const nuevo: Record<string, unknown> = {};
-  for (const clave of Object.keys(antes) as (keyof Foto)[]) {
-    if (antes[clave] !== despues[clave]) {
-      anterior[clave] = antes[clave];
-      nuevo[clave] = despues[clave];
-    }
-  }
-  return [anterior, nuevo];
 }
 
 @Injectable()

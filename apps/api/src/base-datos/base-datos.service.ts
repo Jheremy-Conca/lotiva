@@ -36,17 +36,24 @@ export class BaseDatosService implements OnModuleInit, OnModuleDestroy {
     await this.cliente.$disconnect();
   }
 
-  /** Ejecuta `operacion` con los datos de la empresa activa de la sesión. */
+  /**
+   * Ejecuta `operacion` con los datos de la empresa activa de la sesión.
+   * `tiempoMaximo` (ms) solo se amplía en operaciones grandes, como importar un Excel.
+   */
   async enEmpresa<T>(
     contexto: ContextoSesion,
     operacion: (tx: Transaccion) => Promise<T>,
+    opciones: { tiempoMaximo?: number } = {},
   ): Promise<T> {
     const empresaId = uuid.parse(contexto.empresaId);
     const usuarioId = uuid.parse(contexto.usuarioId);
-    return this.cliente.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT set_config('app.empresa_id', ${empresaId}, true), set_config('app.usuario_id', ${usuarioId}, true)`;
-      return operacion(tx);
-    });
+    return this.cliente.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT set_config('app.empresa_id', ${empresaId}, true), set_config('app.usuario_id', ${usuarioId}, true)`;
+        return operacion(tx);
+      },
+      opciones.tiempoMaximo === undefined ? undefined : { timeout: opciones.tiempoMaximo },
+    );
   }
 
   /**

@@ -16,6 +16,7 @@ import {
 } from '@lotiva/shared';
 import { contextoEmpresa, type SesionValidada } from '../auth/sesion.js';
 import { BaseDatosService, type Transaccion } from '../base-datos/base-datos.service.js';
+import { diferencias } from '../comun/diferencias.js';
 import { Prisma } from '../generated/prisma/client.js';
 
 const CAMPOS_RESUMEN = {
@@ -27,7 +28,7 @@ const CAMPOS_RESUMEN = {
   vendedor: { select: { usuario: { select: { id: true, nombre: true } } } },
 } as const satisfies Prisma.ClienteSelect;
 
-const CAMPOS_CLIENTE = {
+export const CAMPOS_CLIENTE = {
   ...CAMPOS_RESUMEN,
   direccion: true,
   notas: true,
@@ -51,7 +52,7 @@ function aResumen(fila: FilaResumen) {
   };
 }
 
-function aCliente(fila: FilaCliente): Cliente {
+export function aCliente(fila: FilaCliente): Cliente {
   return {
     ...aResumen(fila),
     direccion: fila.direccion,
@@ -64,7 +65,7 @@ function aCliente(fila: FilaCliente): Cliente {
  * Cómo queda el cliente en la auditoría: en textos, para mostrar el antes y el
  * después aunque el vendedor o los contactos cambien más adelante.
  */
-function fotoAuditoria(cliente: Cliente) {
+export function fotoAuditoria(cliente: Cliente) {
   return {
     documento: `${ETIQUETAS_TIPOS_DOCUMENTO[cliente.tipoDocumento]} ${cliente.numeroDocumento}`,
     nombre: cliente.nombre,
@@ -75,21 +76,6 @@ function fotoAuditoria(cliente: Cliente) {
       .map((c) => [c.nombre, c.telefono, c.correo].filter(Boolean).join(' · '))
       .join('; '),
   };
-}
-
-type Foto = ReturnType<typeof fotoAuditoria>;
-
-/** Solo los campos que cambiaron, antes y después. */
-function diferencias(antes: Foto, despues: Foto): [Partial<Foto>, Partial<Foto>] {
-  const anterior: Record<string, unknown> = {};
-  const nuevo: Record<string, unknown> = {};
-  for (const clave of Object.keys(antes) as (keyof Foto)[]) {
-    if (antes[clave] !== despues[clave]) {
-      anterior[clave] = antes[clave];
-      nuevo[clave] = despues[clave];
-    }
-  }
-  return [anterior, nuevo];
 }
 
 function documentoRepetido(clienteId: string): ConflictException {

@@ -3,7 +3,7 @@ import {
   respuestaProductosSchema,
   type RespuestaProductos,
 } from '@lotiva/shared';
-import { Plus, Tags } from 'lucide-react';
+import { FileSpreadsheet, Plus, Tags } from 'lucide-react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
@@ -31,6 +31,7 @@ export default async function Productos({ searchParams }: { searchParams: Promis
   if (!sesion.empresaActiva) redirect('/');
   if (!sesion.permisos.includes('productos.ver')) return <SinPermiso />;
   const puedeEditar = sesion.permisos.includes('productos.editar');
+  const puedeImportar = puedeEditar && sesion.permisos.includes('importaciones.usar');
 
   const parametros = await searchParams;
   const filtros = {
@@ -58,6 +59,14 @@ export default async function Productos({ searchParams }: { searchParams: Promis
               Categorías
             </Link>
           </Button>
+          {puedeImportar && (
+            <Button variant="outline" asChild>
+              <Link href="/productos/importar">
+                <FileSpreadsheet />
+                Importar desde Excel
+              </Link>
+            </Button>
+          )}
           {puedeEditar && (
             <Button asChild>
               <Link href="/productos/nuevo">
