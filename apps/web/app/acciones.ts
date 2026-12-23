@@ -42,6 +42,12 @@ import {
   datosProveedorSchema,
   proveedorDuplicadoSchema,
   proveedorSchema,
+  anulacionOrdenCompraSchema,
+  datosOrdenCompraSchema,
+  emisionOrdenCompraSchema,
+  ordenCompraSchema,
+  respuestaProveedoresSchema,
+  type ProveedorResumen,
   type ClienteResumen,
   type PrecioSugerido,
   type ProductoResumen,
@@ -700,4 +706,91 @@ export async function cambiarActivoProveedor(
     respuesta,
     validacion.data.activo ? 'Proveedor reactivado: {nombre}' : 'Proveedor desactivado: {nombre}',
   );
+}
+
+// Órdenes de compra ----------------------------------------------------------------
+
+/** Proveedores activos para elegir en una orden de compra (los primeros que coinciden). */
+export async function buscarProveedoresParaOrden(
+  texto: string,
+): Promise<EstadoBusqueda<ProveedorResumen>> {
+  const busqueda = textoBusquedaSchema.safeParse(texto);
+  if (!busqueda.success)
+    return { tipo: 'error', mensaje: errorDeValidacion(busqueda.error).mensaje };
+  const consulta = new URLSearchParams({ estado: 'activos' });
+  if (busqueda.data) consulta.set('busqueda', busqueda.data);
+  const respuesta = await llamarApi(`/proveedores?${consulta.toString()}`);
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 200) return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  return { tipo: 'exito', elementos: respuestaProveedoresSchema.parse(respuesta.cuerpo).elementos };
+}
+
+export interface EstadoOrdenCompra extends EstadoAccion {
+  /** Orden guardada. */
+  ordenId?: string;
+}
+
+function resultadoOrdenCompra(respuesta: RespuestaApi, exito: string): EstadoOrdenCompra {
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 200 && respuesta.estado !== 201) {
+    return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  }
+  const orden = ordenCompraSchema.parse(respuesta.cuerpo);
+  revalidatePath('/ordenes-compra', 'layout');
+  return { tipo: 'exito', mensaje: exito.replace('{numero}', orden.numero), ordenId: orden.id };
+}
+
+export async function crearOrdenCompra(datos: unknown): Promise<EstadoOrdenCompra> {
+  const validacion = datosOrdenCompraSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi('/ordenes-compra', { metodo: 'POST', cuerpo: validacion.data });
+  return resultadoOrdenCompra(respuesta, 'Orden de compra guardada: {numero}');
+}
+
+export async function editarOrdenCompra(
+  ordenId: string,
+  datos: unknown,
+): Promise<EstadoOrdenCompra> {
+  const id = idSchema.safeParse(ordenId);
+  if (!id.success) return errorDeValidacion(id.error);
+  const validacion = datosOrdenCompraSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/ordenes-compra/${id.data}`, {
+    metodo: 'PUT',
+    cuerpo: validacion.data,
+  });
+  return resultadoOrdenCompra(respuesta, 'Cambios guardados: {numero}');
+}
+
+async function cambiarEstadoOrdenCompra(
+  ordenId: string,
+  accion: 'emitir' | 'anular',
+  cuerpo: unknown,
+  exito: string,
+): Promise<EstadoOrdenCompra> {
+  const id = idSchema.safeParse(ordenId);
+  if (!id.success) return errorDeValidacion(id.error);
+  const respuesta = await llamarApi(`/ordenes-compra/${id.data}/${accion}`, {
+    metodo: 'POST',
+    cuerpo,
+  });
+  return resultadoOrdenCompra(respuesta, exito);
+}
+
+export async function emitirOrdenCompra(
+  ordenId: string,
+  datos: unknown,
+): Promise<EstadoOrdenCompra> {
+  const validacion = emisionOrdenCompraSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  return cambiarEstadoOrdenCompra(ordenId, 'emitir', validacion.data, 'Orden emitida: {numero}');
+}
+
+export async function anularOrdenCompra(
+  ordenId: string,
+  datos: unknown,
+): Promise<EstadoOrdenCompra> {
+  const validacion = anulacionOrdenCompraSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  return cambiarEstadoOrdenCompra(ordenId, 'anular', validacion.data, 'Orden anulada: {numero}');
 }

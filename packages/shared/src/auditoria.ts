@@ -24,6 +24,9 @@ export const TIPOS_AUDITORIA = [
   'editar_almacen',
   'crear_proveedor',
   'editar_proveedor',
+  'crear_orden_compra',
+  'editar_orden_compra',
+  'cambiar_estado_orden_compra',
 ] as const;
 export type TipoAuditoria = (typeof TIPOS_AUDITORIA)[number];
 
@@ -48,6 +51,9 @@ export const ETIQUETAS_TIPOS_AUDITORIA: Readonly<Record<TipoAuditoria, string>> 
   editar_almacen: 'Datos de almacén',
   crear_proveedor: 'Proveedor nuevo',
   editar_proveedor: 'Datos de proveedor',
+  crear_orden_compra: 'Orden de compra nueva',
+  editar_orden_compra: 'Cambios en orden de compra',
+  cambiar_estado_orden_compra: 'Estado de orden de compra',
 };
 
 /** Perú no cambia de hora en el año: Lima siempre está a UTC−5. */
@@ -89,7 +95,7 @@ export const registroAuditoriaSchema = z.object({
   /** Quién hizo el cambio. Vacío si lo hizo el sistema. */
   autor: personaSchema.nullable(),
   tipo: z.string(),
-  /** A quién o a qué se le hizo el cambio: una persona, un rol, la empresa, un cliente, un producto, un almacén o un proveedor. */
+  /** A quién o a qué se le hizo el cambio: una persona, un rol, la empresa, un cliente, un producto, un almacén, un proveedor o una orden de compra. */
   objetivo: z.string().nullable(),
   /** Antes y después, en frases. */
   detalle: z.array(z.string()),
