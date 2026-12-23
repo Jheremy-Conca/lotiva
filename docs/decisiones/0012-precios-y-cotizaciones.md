@@ -1,77 +1,81 @@
-# 0012 — Precios y cotizaciones (paso 3)
+# 0012 — Precios y proformas (paso 3)
 
 Fecha: 2026-12-23
 
-El usuario delegó estas decisiones mientras no estaba disponible. Son las opciones
-recomendadas en las preguntas del paso 3 y se pueden cambiar cuando las revise.
-Las que dependen del contador están marcadas.
+Decisiones del paso 3. Las de descuento, nombre, numeración, vigencia y unidad las confirmó
+el usuario a partir de una proforma real (que no se sube al repositorio). Las demás son las
+opciones recomendadas y se pueden cambiar cuando el usuario las revise. Las que dependen
+del contador están marcadas.
 
 ## Precios
 
-1. **Precio de referencia de un cliente:** el de la última cotización **aprobada** que
-   tenga ese insumo para ese cliente (en la misma presentación o unidad).
-2. **Si nunca se le cotizó:** se propone el **precio de lista** del producto. Si no hay,
+1. **Se vende por cantidad, en la unidad del producto.** Cada producto se cotiza en la
+   unidad con que está registrado (g, kg, ml, L o unidad), con un precio por esa unidad.
+   No se cotiza por presentación (balde, saco…). Sin escalas por cantidad.
+2. **Precio de referencia de un cliente:** el de la última proforma **aprobada** que tenga
+   ese insumo para ese cliente.
+3. **Si nunca se le cotizó:** se propone el **precio de lista** del producto. Si no hay,
    el vendedor lo escribe.
-3. **Precio por presentación** (por ejemplo, Balde 20 kg) **o por unidad base** del
-   producto (por ejemplo, por kg, para cantidades libres). Sin escalas por cantidad.
-4. **No vence:** se muestra la fecha de la última cotización para que el vendedor decida.
+4. **No vence:** se muestra la fecha de la última proforma para que el vendedor decida.
 
-## Cotizaciones
+## Proformas
 
-5. **Monedas:** soles (PEN) y dólares (USD). Cada cotización usa una sola. Si es en
-   dólares, se guarda el tipo de cambio escrito por el vendedor (hasta 3 decimales), solo
-   como dato informativo: los precios no se convierten.
-6. **IGV:** los precios se escriben **sin IGV**. La cotización muestra subtotal, IGV y
-   total. La tasa es un dato de cada empresa, con **18 %** por defecto
+5. **Nombre:** el documento se llama **Proforma**.
+6. **Numeración:** serie + número de 8 dígitos (por ejemplo, PF01 - 00000001), correlativa
+   por empresa. La serie y el número inicial se configuran, para poder continuar la
+   numeración que la empresa ya usa.
+7. **Monedas:** soles (PEN) y dólares (USD). Cada proforma usa una sola. Si es en dólares,
+   se guarda el tipo de cambio escrito por el vendedor (hasta 3 decimales), solo como dato
+   informativo: los precios no se convierten.
+8. **IGV:** los precios se escriben **sin IGV** (valor unitario). La proforma muestra
+   gravado, IGV y total. La tasa es un dato de cada empresa, con **18 %** por defecto
    (**confirmar con el contador**, igual que si algún insumo está exonerado).
-7. **Vigencia:** 15 días por defecto, configurable por empresa y editable en cada
-   cotización.
-8. **Descuento por línea, en porcentaje** (0 a 100, hasta 2 decimales).
-9. **Redondeo:** precios unitarios con hasta 4 decimales; importes y totales con 2,
-   redondeando la mitad hacia arriba (0.005 → 0.01).
-10. **Numeración:** COT-00001, correlativa por empresa.
-11. **Editar una aprobada:** vuelve a "Por aprobar" y la auditoría guarda qué cambió.
-12. **Insumo no registrado:** no se puede cotizar. Se registra primero, desde la misma
+9. **Vigencia:** días por defecto configurables por empresa (0 = vence el mismo día),
+   editables en cada proforma.
+10. **Sin descuentos:** si hace falta, se cambia el precio unitario.
+11. **Redondeo:** precios unitarios con hasta 4 decimales; importes y totales con 2,
+    redondeando la mitad hacia arriba (0.005 → 0.01).
+12. **Editar una aprobada:** vuelve a "Por aprobar" y la auditoría guarda qué cambió.
+13. **Insumo no registrado:** no se puede cotizar. Se registra primero, desde la misma
     pantalla.
-13. **Stock:** no se revisa hasta el paso 4 (inventario).
-14. **Aprobación:** Encargado y Administrador. Nadie aprueba sus propias cotizaciones.
-15. **Estados:** Borrador → Por aprobar → Aprobada → Enviada → Aceptada / Rechazada /
+14. **Stock:** no se revisa hasta el paso 4 (inventario).
+15. **Aprobación:** Encargado y Administrador. Nadie aprueba sus propias proformas.
+16. **Estados:** Borrador → Por aprobar → Aprobada → Enviada → Aceptada / Rechazada /
     Vencida. Se puede anular con motivo; no se borra.
-16. **PDF:** logo y datos de la empresa, datos del cliente, líneas (código, descripción,
-    presentación, cantidad, precio, descuento, importe), subtotal, IGV, total, vigencia,
-    condiciones de pago y vendedor.
-17. **Condiciones de pago:** lista por empresa, con opción de escribir otra.
+17. **PDF:** logo y datos de la empresa, número, fechas de emisión y vencimiento, moneda,
+    datos del cliente, líneas (código, descripción, unidad, cantidad, valor unitario,
+    valor de venta), gravado, IGV, total, total en letras, condiciones de pago y vendedor.
+18. **Condiciones de pago:** lista por empresa, con opción de escribir otra.
 
 ## Cálculo
 
-- Cantidad de la línea: número de presentaciones, o cantidad en cualquier unidad
-  compatible, que se convierte a la unidad base antes de multiplicar.
-- Importe de la línea = cantidad × precio × (1 − descuento / 100), redondeado a 2.
-- Subtotal = suma de los importes.
-- IGV = subtotal × tasa / 100, redondeado a 2.
-- Total = subtotal + IGV.
+- Valor de venta de la línea = cantidad × valor unitario, redondeado a 2.
+- Gravado = suma de los valores de venta.
+- IGV = gravado × tasa / 100, redondeado a 2.
+- Total = gravado + IGV.
 - Todo con enteros grandes sobre el texto, sin `number` de JavaScript. El cálculo vive en
   `packages/shared` para que la pantalla y la API usen exactamente el mismo.
 
-## Ejemplos (son pruebas; pendientes de revisión del usuario)
+## Ejemplos (son pruebas; ficticios, con la misma forma que una proforma real)
 
-| Caso                                    | Resultado                                   |
-| --------------------------------------- | ------------------------------------------- |
-| 3 baldes × 250.50                       | 751.50                                      |
-| 70 g de un producto por kg, a 120 el kg | 8.40                                        |
-| 7 × 12.3456                             | 86.42 (86.4192 redondeado)                  |
-| 10 × 15.00 con 12.5 % de descuento      | 131.25                                      |
-| 1 × 10.005                              | 10.01 (la mitad sube)                       |
-| 1 × 10.0049                             | 10.00                                       |
-| Subtotal 759.90 con IGV 18 %            | IGV 136.78 (136.782), total 896.68          |
-| Subtotal 0.25 con IGV 18 %              | IGV 0.05 (0.045, la mitad sube), total 0.30 |
-| 2 × 50.00 con 100 % de descuento        | 0.00                                        |
+| Caso                          | Resultado                                   |
+| ----------------------------- | ------------------------------------------- |
+| 400 g a 2.80 el gramo         | 1,120.00                                    |
+| 15 kg a 42.00 el kg           | 630.00                                      |
+| 0.50 kg a 360.00 el kg        | 180.00                                      |
+| 2.5 L a 8.00 el litro         | 20.00                                       |
+| 7 a 12.3456                   | 86.42 (86.4192 redondeado)                  |
+| 1 a 10.005                    | 10.01 (la mitad sube)                       |
+| 1 a 10.0049                   | 10.00                                       |
+| Gravado 1,930.00 con IGV 18 % | IGV 347.40, total 2,277.40                  |
+| Gravado 0.25 con IGV 18 %     | IGV 0.05 (0.045, la mitad sube), total 0.30 |
 
 ## Tareas
 
 - 3a: estas decisiones y el cálculo, con pruebas.
-- 3b: configuración de cotizaciones por empresa (IGV, vigencia, condiciones de pago).
-- 3c: precio de lista por presentación y por unidad base.
-- 3d: crear y editar cotizaciones, con el precio de referencia.
+- 3b: configuración de proformas por empresa (serie y número inicial, IGV, vigencia,
+  condiciones de pago).
+- 3c: precio de lista por producto.
+- 3d: crear y editar proformas, con el precio de referencia.
 - 3e: aprobar, estados y anular.
 - 3f: PDF.

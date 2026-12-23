@@ -23,16 +23,41 @@ async function pedirApi(ruta: string, opciones: OpcionesLlamada): Promise<Respon
   const token = data.session?.access_token;
   if (!token) return null;
 
-  return fetch(`${configuracionWeb().apiUrl}${ruta}`, {
-    method: opciones.metodo ?? 'GET',
-    headers: {
-      authorization: `Bearer ${token}`,
-      ...(opciones.cuerpo === undefined ? {} : { 'content-type': 'application/json' }),
-    },
-    ...(opciones.cuerpo === undefined ? {} : { body: JSON.stringify(opciones.cuerpo) }),
-    ...(opciones.formulario ? { body: opciones.formulario } : {}),
-    cache: 'no-store',
-  });
+  const metodo = opciones.metodo ?? 'GET';
+  const pedir = () =>
+    fetch(`${configuracionWeb().apiUrl}${ruta}`, {
+      method: metodo,
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(opciones.cuerpo === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      ...(opciones.cuerpo === undefined ? {} : { body: JSON.stringify(opciones.cuerpo) }),
+      ...(opciones.formulario ? { body: opciones.formulario } : {}),
+      cache: 'no-store',
+    });
+
+  try {
+    return await pedir();
+  } catch (error) {
+    // Una consulta (GET) no cambia datos: si falló la conexión, se reintenta una vez.
+    // Los cambios no se reintentan, para no hacerlos dos veces.
+    if (metodo !== 'GET' || !esErrorDeConexion(error)) throw error;
+    await new Promise((listo) => setTimeout(listo, 300));
+    return pedir();
+  }
+}
+
+const CODIGOS_CONEXION = new Set(['ECONNRESET', 'ECONNREFUSED', 'UND_ERR_SOCKET', 'EPIPE']);
+
+function esErrorDeConexion(error: unknown): boolean {
+  const causa = error instanceof Error ? error.cause : undefined;
+  return (
+    typeof causa === 'object' &&
+    causa !== null &&
+    'code' in causa &&
+    typeof causa.code === 'string' &&
+    CODIGOS_CONEXION.has(causa.code)
+  );
 }
 
 export async function llamarApi(

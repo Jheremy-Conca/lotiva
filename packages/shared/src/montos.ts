@@ -44,38 +44,37 @@ function redondear(valor: bigint, de: number, a: number): bigint {
 }
 
 /**
- * Importe de una línea, sin IGV: cantidad × precio × (1 − descuento / 100), con 2 decimales.
- * La cantidad ya debe estar en la unidad del precio (presentaciones o unidad base).
+ * Valor de venta de una línea, sin IGV: cantidad × valor unitario, con 2 decimales.
+ * La cantidad va en la unidad del producto, igual que el precio.
  */
-export function importeLinea(cantidad: string, precio: string, descuento: string): string {
+export function importeLinea(cantidad: string, precio: string): string {
   const c = aEntero(cantidad, DECIMALES_CANTIDAD);
   const p = aEntero(precio, DECIMALES_PRECIO);
-  const resto = aEntero('100', DECIMALES_PORCENTAJE) - aEntero(descuento, DECIMALES_PORCENTAJE);
-  if (resto < 0n) throw new Error('El descuento no puede pasar de 100 %');
-  // El porcentaje suma 2 decimales más (dividir entre 100).
-  const escala = DECIMALES_CANTIDAD + DECIMALES_PRECIO + DECIMALES_PORCENTAJE + 2;
-  return aTextoFijo(redondear(c * p * resto, escala, DECIMALES_IMPORTE), DECIMALES_IMPORTE);
+  return aTextoFijo(
+    redondear(c * p, DECIMALES_CANTIDAD + DECIMALES_PRECIO, DECIMALES_IMPORTE),
+    DECIMALES_IMPORTE,
+  );
 }
 
 export interface Totales {
-  subtotal: string;
+  gravado: string;
   igv: string;
   total: string;
 }
 
-/** Subtotal (suma de importes), IGV sobre el subtotal y total, con 2 decimales. */
+/** Gravado (suma de los valores de venta), IGV sobre el gravado y total, con 2 decimales. */
 export function totales(importes: readonly string[], tasaIgv: string): Totales {
-  const subtotal = importes.reduce((suma, i) => suma + aEntero(i, DECIMALES_IMPORTE), 0n);
+  const gravado = importes.reduce((suma, i) => suma + aEntero(i, DECIMALES_IMPORTE), 0n);
   const escala = DECIMALES_IMPORTE + DECIMALES_PORCENTAJE + 2;
   const igv = redondear(
-    subtotal * aEntero(tasaIgv, DECIMALES_PORCENTAJE),
+    gravado * aEntero(tasaIgv, DECIMALES_PORCENTAJE),
     escala,
     DECIMALES_IMPORTE,
   );
   return {
-    subtotal: aTextoFijo(subtotal, DECIMALES_IMPORTE),
+    gravado: aTextoFijo(gravado, DECIMALES_IMPORTE),
     igv: aTextoFijo(igv, DECIMALES_IMPORTE),
-    total: aTextoFijo(subtotal + igv, DECIMALES_IMPORTE),
+    total: aTextoFijo(gravado + igv, DECIMALES_IMPORTE),
   };
 }
 
@@ -126,15 +125,6 @@ export const precioSchema = numeroSchema({
   enteros: 12,
   decimales: DECIMALES_PRECIO,
   minimo: 'mayor_que_cero',
-});
-
-/** Descuento en porcentaje, de 0 a 100. */
-export const descuentoSchema = numeroSchema({
-  nombre: 'el descuento',
-  enteros: 3,
-  decimales: DECIMALES_PORCENTAJE,
-  minimo: 'cero',
-  maximo: '100',
 });
 
 /** Tasa de IGV en porcentaje, de 0 a 100 (la confirma el contador). */

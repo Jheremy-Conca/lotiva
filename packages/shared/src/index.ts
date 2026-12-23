@@ -153,7 +153,6 @@ export {
   ETIQUETAS_MONEDAS,
   MONEDAS,
   SIMBOLOS_MONEDAS,
-  descuentoSchema,
   formatearMonto,
   importeLinea,
   precioSchema,
