@@ -54,6 +54,7 @@ const CAMPOS_PROFORMAS: readonly [string, string][] = [
 ];
 
 const CAMPOS_PROFORMA: readonly [string, string][] = [
+  ['estado', 'Estado'],
   ['cliente', 'Cliente'],
   ['moneda', 'Moneda'],
   ['tipoCambio', 'Tipo de cambio'],
@@ -174,6 +175,13 @@ export function describirCambio(
         ([clave, etiqueta]) =>
           `${etiqueta}: ${textoEmpresa(campo(anterior, clave))} → ${textoEmpresa(campo(nuevo, clave))}`,
       );
+    case 'cambiar_estado_proforma': {
+      const motivo = texto(nuevo, 'motivo');
+      return [
+        `Estado: ${textoEmpresa(campo(anterior, 'estado'))} → ${textoEmpresa(campo(nuevo, 'estado'))}`,
+        ...(motivo ? [`Motivo: ${motivo}`] : []),
+      ];
+    }
     case 'cambiar_logo': {
       const antes = campo(anterior, 'logo');
       const despues = campo(nuevo, 'logo');

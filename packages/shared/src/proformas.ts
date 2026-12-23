@@ -127,8 +127,39 @@ export const ESTADOS_CON_PRECIO_DE_REFERENCIA: readonly EstadoProforma[] = [
   'aceptada',
 ];
 
-/** Por ahora solo se edita un borrador (al aprobar, tarea 3e, cambia esta regla). */
-export const ESTADOS_EDITABLES: readonly EstadoProforma[] = ['borrador'];
+/**
+ * Estados en que se puede editar. Un borrador sigue siendo borrador; en los demás,
+ * al guardar vuelve a "Por aprobar" y necesita una nueva aprobación.
+ */
+export const ESTADOS_EDITABLES: readonly EstadoProforma[] = [
+  'borrador',
+  'por_aprobar',
+  'rechazada',
+  'aprobada',
+];
+
+/** Estados desde los que se puede anular. Una anulación no se deshace. */
+export const ESTADOS_ANULABLES: readonly EstadoProforma[] = ESTADOS_PROFORMA.filter(
+  (estado) => estado !== 'anulada',
+);
+
+export const LARGO_MOTIVO = 300;
+
+const motivoSchema = z
+  .string({ error: 'Escribe el motivo' })
+  .trim()
+  .min(3, 'Escribe el motivo')
+  .max(LARGO_MOTIVO, `El motivo puede tener hasta ${String(LARGO_MOTIVO)} caracteres`);
+
+/**
+ * Quien aprueba o rechaza indica qué versión revisó (`actualizadoEn`): si la proforma
+ * cambió mientras tanto, la API no la aprueba sin que la vuelva a ver.
+ */
+export const aprobacionProformaSchema = z.object({
+  actualizadoEn: z.iso.datetime({ error: 'Vuelve a abrir la proforma' }),
+});
+export const rechazoProformaSchema = aprobacionProformaSchema.extend({ motivo: motivoSchema });
+export const anulacionProformaSchema = z.object({ motivo: motivoSchema });
 
 export const lineaProformaSchema = z.object({
   productoId: z.uuid('Elige un producto'),
@@ -220,6 +251,11 @@ export const proformaSchema = z.object({
   gravado: z.string(),
   igv: z.string(),
   total: z.string(),
+  /** Última aprobación o rechazo. Se borra al editarla. */
+  revision: z
+    .object({ por: personaSchema, en: z.iso.datetime(), motivo: z.string().nullable() })
+    .nullable(),
+  anulacion: z.object({ por: personaSchema, en: z.iso.datetime(), motivo: z.string() }).nullable(),
   actualizadoEn: z.iso.datetime(),
 });
 export type Proforma = z.infer<typeof proformaSchema>;

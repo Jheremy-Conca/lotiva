@@ -1,6 +1,9 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query } from '@nestjs/common';
 import {
+  anulacionProformaSchema,
+  aprobacionProformaSchema,
   consultaPrecioSugeridoSchema,
+  rechazoProformaSchema,
   datosProformaSchema,
   filtroProformasSchema,
   type PrecioSugerido,
@@ -63,5 +66,51 @@ export class ProformasController {
       validar(idSchema, id),
       validar(datosProformaSchema, cuerpo),
     );
+  }
+
+  /** Borrador → Por aprobar. Las propias, o las de otros con "proformas.editar". */
+  @Post(':id/enviar')
+  @HttpCode(200)
+  @RequierePermiso('proformas.crear')
+  async enviar(@Sesion() sesion: SesionValidada, @Param('id') id: string): Promise<Proforma> {
+    return this.proformas.enviar(sesion, validar(idSchema, id));
+  }
+
+  @Post(':id/aprobar')
+  @HttpCode(200)
+  @RequierePermiso('proformas.aprobar')
+  async aprobar(
+    @Sesion() sesion: SesionValidada,
+    @Param('id') id: string,
+    @Body() cuerpo: unknown,
+  ): Promise<Proforma> {
+    const idValido = validar(idSchema, id);
+    const { actualizadoEn } = validar(aprobacionProformaSchema, cuerpo);
+    return this.proformas.aprobar(sesion, idValido, actualizadoEn);
+  }
+
+  @Post(':id/rechazar')
+  @HttpCode(200)
+  @RequierePermiso('proformas.aprobar')
+  async rechazar(
+    @Sesion() sesion: SesionValidada,
+    @Param('id') id: string,
+    @Body() cuerpo: unknown,
+  ): Promise<Proforma> {
+    const idValido = validar(idSchema, id);
+    const { actualizadoEn, motivo } = validar(rechazoProformaSchema, cuerpo);
+    return this.proformas.rechazar(sesion, idValido, actualizadoEn, motivo);
+  }
+
+  @Post(':id/anular')
+  @HttpCode(200)
+  @RequierePermiso('proformas.anular')
+  async anular(
+    @Sesion() sesion: SesionValidada,
+    @Param('id') id: string,
+    @Body() cuerpo: unknown,
+  ): Promise<Proforma> {
+    const idValido = validar(idSchema, id);
+    return this.proformas.anular(sesion, idValido, validar(anulacionProformaSchema, cuerpo).motivo);
   }
 }

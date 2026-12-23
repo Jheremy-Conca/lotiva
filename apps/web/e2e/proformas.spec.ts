@@ -150,11 +150,19 @@ test('un vendedor ve las proformas de otros pero no las edita', async ({ page })
   await abrir(page, '/proformas/nueva');
   await elegir(page, 'Cliente', cliente.slice(-11), cliente);
   await elegir(page, 'Agregar producto', producto, new RegExp(producto));
+  await expect(page.getByLabel(/^Cantidad de /)).toBeFocused();
   await page.keyboard.type('2');
+  // Espera el precio de lista propuesto antes de guardar.
+  await expect(page.getByLabel(/^Valor unitario sin IGV de /)).toHaveValue('10');
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(avisoBreve(page, /^Proforma guardada/)).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: /^Proforma / })).toBeVisible();
   const ficha = page.url();
+  // Nadie aprueba su propia proforma: Admin Sur la envía pero no ve "Aprobar".
+  await page.getByRole('button', { name: 'Enviar a aprobación' }).click();
+  await expect(avisoBreve(page, /^Enviada a aprobación/)).toBeVisible();
+  await expect(page.getByText('Por aprobar', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Aprobar' })).toHaveCount(0);
   await page.context().clearCookies();
 
   // admin.norte es Vendedor en Demo Sur.
@@ -174,4 +182,56 @@ test('un vendedor ve las proformas de otros pero no las edita', async ({ page })
   await usarEmpresa(page, 'Demo Norte');
   await abrir(page, ficha);
   await expect(page.getByText('Esa proforma no existe en esta empresa')).toBeVisible();
+});
+
+test('el vendedor envía, otra persona aprueba y luego la anula con motivo', async ({ page }) => {
+  // Admin Sur prepara cliente y producto (el vendedor no crea productos).
+  await entrar(page, ADMIN_SUR);
+  await usarEmpresa(page, 'Demo Sur');
+  const cliente = await crearCliente(page);
+  const producto = `Alcohol ficticio ${unico()}`;
+  await crearProducto(page, producto, 'kg (kilogramo)', '12');
+  await page.context().clearCookies();
+
+  // admin.norte es Vendedor en Demo Sur: crea y envía a aprobación.
+  await entrar(page, ADMIN_NORTE);
+  await usarEmpresa(page, 'Demo Sur');
+  await abrir(page, '/proformas/nueva');
+  await elegir(page, 'Cliente', cliente.slice(-11), cliente);
+  await elegir(page, 'Agregar producto', producto, new RegExp(producto));
+  await expect(page.getByLabel(/^Cantidad de /)).toBeFocused();
+  await page.keyboard.type('5');
+  await expect(page.getByLabel(/^Valor unitario sin IGV de /)).toHaveValue('12');
+  await page.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /^Proforma / })).toBeVisible();
+  const ficha = page.url();
+  await page.getByRole('button', { name: 'Enviar a aprobación' }).click();
+  await expect(page.getByText('Enviada a aprobación. La aprueba otra persona')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Aprobar' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Anular' })).toHaveCount(0);
+  await page.context().clearCookies();
+
+  // Admin Sur la aprueba (confirmando) y después la anula.
+  await entrar(page, ADMIN_SUR);
+  await usarEmpresa(page, 'Demo Sur');
+  await abrir(page, ficha);
+  await page.getByRole('button', { name: 'Aprobar' }).click();
+  // 5 kg × 12 = 60.00 + IGV 10.80
+  await expect(page.getByRole('alertdialog')).toContainText('S/ 70.80');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sí, aprobar' }).click();
+  await expect(avisoBreve(page, /^Proforma aprobada/)).toBeVisible();
+  await expect(page.getByText('Aprobada por Admin Demo Sur')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Anular' }).click();
+  const dialogo = page.getByRole('alertdialog');
+  await dialogo.getByRole('button', { name: 'Sí, anular' }).click();
+  await expect(dialogo.getByText('Escribe el motivo')).toBeVisible();
+  await dialogo.getByLabel('Motivo').fill('El cliente compró en otro lugar');
+  await dialogo.getByRole('button', { name: 'Sí, anular' }).click();
+  await expect(avisoBreve(page, /^Proforma anulada/)).toBeVisible();
+  await expect(
+    page.getByText(/Anulada por Admin Demo Sur .* Motivo: El cliente compró en otro lugar/),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Editar' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Anular' })).toHaveCount(0);
 });

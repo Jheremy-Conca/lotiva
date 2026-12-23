@@ -66,6 +66,25 @@ describe('permiso de importar desde Excel (paso 2, tabla aprobada)', () => {
   });
 });
 
+describe('permisos de proformas (paso 3, plan aprobado)', () => {
+  it.each([
+    ['administrador', true, true, true, true, true],
+    ['encargado', true, true, true, true, true],
+    ['vendedor', true, true, false, false, false],
+    ['solo_lectura', true, false, false, false, false],
+  ] as const)(
+    '%s: ver %s, crear %s, editar de otros %s, aprobar %s, anular %s',
+    (codigo, ver, crear, editar, aprobar, anular) => {
+      const permisos: readonly string[] = ROLES_BASE[codigo].permisos;
+      expect(permisos.includes('proformas.ver')).toBe(ver);
+      expect(permisos.includes('proformas.crear')).toBe(crear);
+      expect(permisos.includes('proformas.editar')).toBe(editar);
+      expect(permisos.includes('proformas.aprobar')).toBe(aprobar);
+      expect(permisos.includes('proformas.anular')).toBe(anular);
+    },
+  );
+});
+
 describe('ETIQUETAS_PERMISOS', () => {
   it('cada permiso tiene un nombre en español para la pantalla', () => {
     expect(Object.keys(ETIQUETAS_PERMISOS).sort()).toEqual([...PERMISOS].sort());

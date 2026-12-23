@@ -164,4 +164,23 @@ describe('detalle de la auditoría en frases', () => {
       ),
     ).toEqual(['Condición de pago: (vacío) → Crédito 30 días', 'Total: S/ 2,277.40 → S/ 1,652.00']);
   });
+
+  it('estado de proforma: antes, después y motivo si lo hay', () => {
+    expect(
+      describirCambio(
+        'cambiar_estado_proforma',
+        { estado: 'Por aprobar' },
+        { estado: 'Rechazada', motivo: 'Precio muy bajo' },
+        ROLES,
+      ),
+    ).toEqual(['Estado: Por aprobar → Rechazada', 'Motivo: Precio muy bajo']);
+    expect(
+      describirCambio(
+        'cambiar_estado_proforma',
+        { estado: 'Borrador' },
+        { estado: 'Por aprobar' },
+        ROLES,
+      ),
+    ).toEqual(['Estado: Borrador → Por aprobar']);
+  });
 });

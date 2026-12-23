@@ -19,6 +19,8 @@ export const PERMISOS = [
   'proformas.ver',
   'proformas.crear',
   'proformas.editar',
+  'proformas.aprobar',
+  'proformas.anular',
 ] as const;
 
 export type Permiso = (typeof PERMISOS)[number];
@@ -41,6 +43,8 @@ export const ETIQUETAS_PERMISOS: Readonly<Record<Permiso, string>> = {
   'proformas.ver': 'Ver proformas',
   'proformas.crear': 'Crear proformas y editar las propias',
   'proformas.editar': 'Editar proformas de otros vendedores',
+  'proformas.aprobar': 'Aprobar o rechazar proformas de otros',
+  'proformas.anular': 'Anular proformas',
 };
 
 /** El rol Administrador siempre tiene todos los permisos y no se puede cambiar. */
@@ -72,6 +76,8 @@ export const ROLES_BASE: Readonly<
       'proformas.ver',
       'proformas.crear',
       'proformas.editar',
+      'proformas.aprobar',
+      'proformas.anular',
     ],
   },
   vendedor: {

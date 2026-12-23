@@ -214,6 +214,8 @@ export function FormularioProforma({
         if (sugerido.origen !== 'ninguno' && getValues(campoLinea(indice, 'precio')) === '') {
           setValue(campoLinea(indice, 'precio'), normalizarCantidad(sugerido.precio), {
             shouldDirty: true,
+            // Si ya intentó guardar, quita el error "Escribe el precio".
+            shouldValidate: formulario.formState.isSubmitted,
           });
         }
       });
@@ -253,6 +255,12 @@ export function FormularioProforma({
       }}
     >
       {error && <Aviso tipo="error">{error}</Aviso>}
+      {proforma && proforma.estado !== 'borrador' && (
+        <p className="rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
+          Al guardar, la proforma vuelve a <strong>Por aprobar</strong> y necesita una nueva
+          aprobación.
+        </p>
+      )}
 
       <Seccion titulo="Cliente y condiciones">
         <div className="grid items-start gap-x-4 gap-y-4 md:grid-cols-2">

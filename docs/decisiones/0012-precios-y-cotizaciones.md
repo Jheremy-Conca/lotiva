@@ -129,3 +129,22 @@ Se entrega en dos partes: primero la API con sus pruebas (3d-1) y después las p
   moneda; si no, ninguno y el vendedor lo escribe. Los precios no se convierten de moneda.
 - **No se borran:** la API no tiene permiso para borrar proformas en la base.
 - Cliente o producto desactivado: no se puede usar en una proforma.
+
+## Aprobar, rechazar y anular (tarea 3e)
+
+- **Flujo:** Borrador → (Enviar a aprobación) → Por aprobar → Aprobada o Rechazada.
+  Cualquiera puede ser anulada con motivo, salvo una ya anulada.
+- **Enviar a aprobación:** el dueño, o quien edita proformas de otros vendedores.
+- **Aprobar y rechazar:** permiso nuevo "Aprobar o rechazar proformas de otros" (Encargado).
+  **Nadie aprueba ni rechaza su propia proforma**; la base de datos también lo impide.
+  Rechazar pide motivo.
+- **Versión revisada:** quien aprueba indica qué versión vio. Si el vendedor la cambió
+  mientras tanto, la API no la aprueba y pide volver a abrirla. Dos aprobaciones a la vez:
+  solo una pasa.
+- **Editar después de revisar:** se pueden editar las proformas por aprobar, rechazadas y
+  aprobadas; al guardar vuelven a "Por aprobar" y se borra la revisión anterior. Una
+  aprobada que se edita deja de contar como precio de referencia hasta que se apruebe otra vez.
+- **Anular:** permiso nuevo "Anular proformas" (Encargado). Pide confirmación y motivo, guarda
+  quién y cuándo, y no se deshace. Una anulada no se edita ni se envía.
+- **Auditoría:** cada cambio de estado queda con el estado anterior, el nuevo y el motivo.
+- Los estados Enviada, Aceptada y Vencida quedan para más adelante.
