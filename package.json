@@ -15,6 +15,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:integracion": "pnpm --filter @lotiva/shared run build && pnpm --filter @lotiva/api run test:integracion",
+    "test:e2e": "pnpm --filter @lotiva/web run test:e2e",
     "db:migrar": "pnpm --filter @lotiva/api run db:migrar",
     "db:rol-api": "pnpm --filter @lotiva/api run db:rol-api",
     "db:seed": "pnpm --filter @lotiva/shared run build && pnpm --filter @lotiva/api run db:seed",

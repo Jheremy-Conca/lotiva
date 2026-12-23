@@ -36,7 +36,13 @@ export function SelectorEmpresa({
     <div className="flex min-w-0 items-center gap-2">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="min-w-0" disabled={pendiente}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="min-w-0"
+            disabled={pendiente}
+            data-prueba="selector-empresa"
+          >
             <span className="truncate">
               {pendiente ? 'Cambiando…' : activa ? nombreEmpresa(activa) : 'Elegir empresa'}
             </span>

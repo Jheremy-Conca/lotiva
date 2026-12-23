@@ -17,3 +17,7 @@ coverage/
 *.tsbuildinfo
 next-env.d.ts
 apps/api/src/generated/
+
+# Resultados de Playwright
+playwright-report/
+test-results/

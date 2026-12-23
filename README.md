@@ -43,11 +43,24 @@ En local, los correos no salen a internet: todos llegan a Mailpit.
 | Lint                            | `pnpm lint`                                  |
 | Pruebas                         | `pnpm test`                                  |
 | Pruebas de integración          | `pnpm test:integracion`                      |
+| Pruebas de navegador            | `pnpm test:e2e`                              |
 | Build                           | `pnpm build`                                 |
 | Revisar formato                 | `pnpm format:check`                          |
 | Supabase local                  | `pnpm supabase:iniciar` / `supabase:detener` |
 | Migraciones                     | `pnpm db:migrar`                             |
 | Rol de la API y datos ficticios | `pnpm db:rol-api`, `pnpm db:seed`            |
+
+## Pruebas de navegador
+
+Necesitan Supabase local encendido, con `pnpm db:seed` ya ejecutado. La primera vez, instalar el
+navegador de pruebas:
+
+```bash
+pnpm --filter @lotiva/web exec playwright install chromium
+```
+
+Luego `pnpm test:e2e`. Si `pnpm dev` está abierto, lo usa; si no, lo abre solo. Cada corrida deja
+personas invitadas de prueba (`e2e-…@demo.test`) en la base local.
 
 ## Estructura
 
