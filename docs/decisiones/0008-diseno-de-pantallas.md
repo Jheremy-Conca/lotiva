@@ -46,6 +46,16 @@ Fecha: 2026-12-23
 - Cada pantalla contempla carga, vacío ("Todavía no hay…", "Ningún … coincide"), error y falta
   de permiso.
 
-## Pendiente
+## Pruebas de navegador (tarea 7c)
 
-- 7c: pruebas de navegador con Playwright, también en GitHub.
+- Playwright, en `apps/web/e2e/`. Se corren con `pnpm test:e2e` en local y en cada PR en
+  GitHub, en un paso que levanta un Supabase temporal con datos ficticios.
+- Cubren: entrar y salir, menú y "Sin permiso" según el rol, invitar / cambiar rol /
+  desactivar, permisos de roles, filtros de auditoría, datos y logo de la empresa, errores en
+  formularios, modo oscuro, menú en celular y que una empresa no vea datos de otra.
+- Corren una por una (`workers: 1`): comparten los usuarios ficticios y la empresa activa se
+  guarda en el servidor.
+- Cada prueba deja los datos como estaban (nombre, permisos, logo). Las personas invitadas
+  quedan como `e2e-…@demo.test`, porque el sistema no borra usuarios.
+- Antes de escribir, cada prueba espera a que la pantalla termine de cargar: si no, lo escrito
+  se puede perder.

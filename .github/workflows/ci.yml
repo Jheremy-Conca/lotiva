@@ -68,3 +68,69 @@ jobs:
 
       - name: Build
         run: pnpm run build
+
+  e2e:
+    name: Pruebas de navegador (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Supabase local del CI, con datos ficticios: se borra al terminar.
+      API_PUERTO: '3001'
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      DATABASE_URL_API: postgresql://lotiva_api:solo-para-el-ci-temporal@127.0.0.1:54322/postgres
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      SUPABASE_URL: http://127.0.0.1:54321
+      SEED_CONTRASENA: SoloParaElCi2026
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Iniciar Supabase local (solo lo que usa el sistema)
+        run: |
+          pnpm exec supabase start -x studio,imgproxy,postgres-meta,edge-runtime,logflare,vector,supavisor,realtime
+          pnpm exec supabase seed buckets
+
+      - name: Claves de Supabase local
+        # Son las claves del Supabase temporal de este paso, no de un proyecto real.
+        run: |
+          eval "$(pnpm exec supabase status -o env)"
+          echo "::add-mask::$SECRET_KEY"
+          echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY" >> "$GITHUB_ENV"
+          echo "SUPABASE_SECRET_KEY=$SECRET_KEY" >> "$GITHUB_ENV"
+
+      - name: Migraciones, rol de la API y datos ficticios
+        run: |
+          pnpm run db:migrar
+          pnpm run db:rol-api
+          pnpm run db:seed
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Instalar Chromium para Playwright
+        run: pnpm --filter @lotiva/web exec playwright install --with-deps chromium
+
+      - name: Pruebas de navegador
+        run: pnpm run test:e2e
+
+      - name: Guardar el informe si fallan
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: informe-playwright
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 7
