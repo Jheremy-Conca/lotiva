@@ -1,6 +1,11 @@
 // Usuarios, roles y permisos por HTTP, con PostgreSQL real.
 // Ejemplos aprobados por el usuario (tarea 4 del paso 1).
-import { PERMISOS, respuestaRolesSchema, respuestaUsuariosSchema } from '@lotiva/shared';
+import {
+  PERMISOS,
+  ROLES_BASE,
+  respuestaRolesSchema,
+  respuestaUsuariosSchema,
+} from '@lotiva/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BaseDatosService } from '../../src/base-datos/base-datos.service.js';
 import { asegurarOtroAdministrador } from '../../src/comun/administradores.js';
@@ -25,6 +30,10 @@ let admin: PrismaClient;
 let prueba: AppPrueba;
 let rolesM: Awaited<ReturnType<typeof crearEmpresaConRoles>>;
 let rolesN: Awaited<ReturnType<typeof crearEmpresaConRoles>>;
+
+// Permisos con los que empieza el Encargado (incluye los de clientes desde el paso 2).
+const ENCARGADO = [...ROLES_BASE.encargado.permisos];
+const ENCARGADO_SIN_USUARIOS = ENCARGADO.filter((permiso) => permiso !== 'usuarios.ver');
 
 const esperar = (ms: number) => new Promise((resolver) => setTimeout(resolver, ms));
 const pedir: AppPrueba['pedir'] = (...args) => prueba.pedir(...args);
@@ -188,7 +197,7 @@ describe('roles y permisos', () => {
     expect(roles[1]).toMatchObject({
       id: rolesM.encargado,
       editable: true,
-      permisos: ['empresa.ver', 'usuarios.ver'],
+      permisos: ENCARGADO,
     });
   });
 
@@ -200,7 +209,7 @@ describe('roles y permisos', () => {
   });
 
   it('ejemplo 2: quitar "ver usuarios" al Encargado queda auditado y rige al instante', async () => {
-    const { estado } = await cambiarPermisos(IDS.mara, rolesM.encargado, ['empresa.ver']);
+    const { estado } = await cambiarPermisos(IDS.mara, rolesM.encargado, ENCARGADO_SIN_USUARIOS);
     expect(estado).toBe(200);
 
     expect(await ultimaAuditoria(rolesM.encargado)).toMatchObject({
@@ -208,13 +217,13 @@ describe('roles y permisos', () => {
       usuarioId: IDS.mara,
       entidad: 'rol',
       accion: 'cambiar_permisos',
-      valorAnterior: { permisos: ['empresa.ver', 'usuarios.ver'] },
-      valorNuevo: { permisos: ['empresa.ver'] },
+      valorAnterior: { permisos: ENCARGADO },
+      valorNuevo: { permisos: ENCARGADO_SIN_USUARIOS },
     });
     // Sin volver a iniciar sesión, el Encargado ya no ve la lista.
     expect(await pedir('/usuarios', { usuario: IDS.ugo })).toMatchObject(SIN_PERMISO);
 
-    await cambiarPermisos(IDS.mara, rolesM.encargado, ['empresa.ver', 'usuarios.ver']);
+    await cambiarPermisos(IDS.mara, rolesM.encargado, ENCARGADO);
     expect((await pedir('/usuarios', { usuario: IDS.ugo })).estado).toBe(200);
   });
 
@@ -232,7 +241,9 @@ describe('roles y permisos', () => {
       estado: 404,
       cuerpo: { message: 'Ese rol no existe en esta empresa' },
     });
-    expect(await admin.rolPermiso.count({ where: { rolId: rolesN.vendedor } })).toBe(1);
+    expect(await admin.rolPermiso.count({ where: { rolId: rolesN.vendedor } })).toBe(
+      ROLES_BASE.vendedor.permisos.length,
+    );
   });
 
   it('rechaza un permiso que no existe', async () => {
@@ -302,7 +313,7 @@ describe('último Administrador (ejemplo 4)', () => {
       activa: true,
       rol: { codigo: 'administrador' },
     });
-    await cambiarPermisos(IDS.mara, rolesM.encargado, ['empresa.ver', 'usuarios.ver']);
+    await cambiarPermisos(IDS.mara, rolesM.encargado, ENCARGADO);
   });
 
   it('si hay dos Administradores, sí se puede quitar el rol o desactivar a uno', async () => {

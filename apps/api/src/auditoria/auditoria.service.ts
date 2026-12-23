@@ -72,6 +72,14 @@ export class AuditoriaService {
           })
         : [];
       const personas = new Map(membresias.map((m) => [m.id, m.usuario.nombre]));
+      const idsClientes = filas.filter((f) => f.entidad === 'cliente').map((f) => f.entidadId);
+      const clientes = idsClientes.length
+        ? await tx.cliente.findMany({
+            where: { empresaId: contexto.empresaId, id: { in: [...new Set(idsClientes)] } },
+            select: { id: true, nombre: true },
+          })
+        : [];
+      const nombresClientes = new Map(clientes.map((c) => [c.id, c.nombre]));
       const rolesPorId = new Map(roles.map((r) => [r.id, r.nombre]));
       const rolesPorCodigo = new Map(roles.map((r) => [r.codigo, r.nombre]));
       const empresa = filas.some((f) => f.entidad === 'empresa')
@@ -95,7 +103,9 @@ export class AuditoriaService {
                 ? rolesPorId.get(fila.entidadId)
                 : fila.entidad === 'empresa'
                   ? nombreEmpresa
-                  : undefined) ?? null,
+                  : fila.entidad === 'cliente'
+                    ? nombresClientes.get(fila.entidadId)
+                    : undefined) ?? null,
           detalle: describirCambio(
             fila.accion,
             fila.valorAnterior,

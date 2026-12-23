@@ -1,6 +1,6 @@
 // Auditoría por HTTP, con PostgreSQL real.
 // Ejemplos aprobados por el usuario (tarea 5 del paso 1).
-import { respuestaAuditoriaSchema } from '@lotiva/shared';
+import { ROLES_BASE, respuestaAuditoriaSchema } from '@lotiva/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BaseDatosService } from '../../src/base-datos/base-datos.service.js';
 import type { PrismaClient } from '../../src/generated/prisma/client.js';
@@ -234,7 +234,10 @@ describe('permiso "Ver auditoría"', () => {
       }),
     ).toMatchObject({ estado: 409, cuerpo: { message: 'Ese permiso es solo del Administrador' } });
     const guardados = await admin.rolPermiso.findMany({ where: { rolId: rolesM.encargado } });
-    expect(guardados.map((p) => p.permiso)).toEqual(['empresa.ver', 'usuarios.ver']);
+    // Sin cambios: quedan los permisos con los que empezó el Encargado.
+    expect(guardados.map((p) => p.permiso).sort()).toEqual(
+      [...ROLES_BASE.encargado.permisos].sort(),
+    );
   });
 
   it('aunque estuviera guardado en otro rol, no da acceso', async () => {

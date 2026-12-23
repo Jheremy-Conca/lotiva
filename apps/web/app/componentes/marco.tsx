@@ -3,7 +3,6 @@ import { Lock } from 'lucide-react';
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { cerrarSesion } from '../acciones';
@@ -67,27 +66,8 @@ export function Encabezado({
   );
 }
 
-export function Seccion({
-  titulo,
-  descripcion,
-  children,
-}: {
-  titulo: string;
-  descripcion?: string;
-  children: ReactNode;
-}) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-lg">
-          <h2>{titulo}</h2>
-        </CardTitle>
-        {descripcion && <CardDescription>{descripcion}</CardDescription>}
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
-  );
-}
+// Se usa también en formularios del navegador: vive en ui.tsx, sin nada del servidor.
+export { Seccion } from './ui';
 
 /** Pantalla para quien no tiene el permiso. La API igual lo bloquea. */
 export function SinPermiso() {

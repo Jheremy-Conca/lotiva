@@ -2,6 +2,10 @@
 
 import {
   LOGO_TAMANO_MAXIMO,
+  cambioActivoClienteSchema,
+  clienteDuplicadoSchema,
+  clienteSchema,
+  datosClienteSchema,
   cambioActivoSchema,
   cambioEmpresaSchema,
   cambioPermisosSchema,
@@ -146,4 +150,75 @@ export async function quitarLogo(): Promise<EstadoAccion> {
   const respuesta = await llamarApi('/empresa/logo', { metodo: 'DELETE' });
   revalidatePath('/', 'layout');
   return resultado(respuesta, 'Logo quitado', '/empresa');
+}
+
+// Clientes ---------------------------------------------------------------------
+
+export interface EstadoCliente extends EstadoAccion {
+  /** Cliente guardado. */
+  clienteId?: string;
+  /** Si el documento ya estaba registrado: el cliente que ya existe. */
+  duplicadoId?: string;
+}
+
+function resultadoCliente(respuesta: RespuestaApi, exito: string): EstadoCliente {
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado === 409) {
+    const duplicado = clienteDuplicadoSchema.safeParse(respuesta.cuerpo);
+    if (duplicado.success) {
+      return {
+        tipo: 'error',
+        mensaje: duplicado.data.message,
+        duplicadoId: duplicado.data.clienteId,
+      };
+    }
+  }
+  if (respuesta.estado !== 200 && respuesta.estado !== 201) {
+    return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  }
+  const cliente = clienteSchema.parse(respuesta.cuerpo);
+  revalidatePath('/clientes');
+  revalidatePath(`/clientes/${cliente.id}`);
+  return {
+    tipo: 'exito',
+    mensaje: exito.replace('{nombre}', cliente.nombre),
+    clienteId: cliente.id,
+  };
+}
+
+export async function crearCliente(datos: unknown): Promise<EstadoCliente> {
+  const validacion = datosClienteSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi('/clientes', { metodo: 'POST', cuerpo: validacion.data });
+  return resultadoCliente(respuesta, 'Cliente registrado: {nombre}');
+}
+
+export async function editarCliente(clienteId: string, datos: unknown): Promise<EstadoCliente> {
+  const id = idSchema.safeParse(clienteId);
+  if (!id.success) return errorDeValidacion(id.error);
+  const validacion = datosClienteSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/clientes/${id.data}`, {
+    metodo: 'PUT',
+    cuerpo: validacion.data,
+  });
+  return resultadoCliente(respuesta, 'Cambios guardados: {nombre}');
+}
+
+export async function cambiarActivoCliente(
+  clienteId: string,
+  datos: unknown,
+): Promise<EstadoCliente> {
+  const id = idSchema.safeParse(clienteId);
+  if (!id.success) return errorDeValidacion(id.error);
+  const validacion = cambioActivoClienteSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/clientes/${id.data}/activo`, {
+    metodo: 'PUT',
+    cuerpo: validacion.data,
+  });
+  return resultadoCliente(
+    respuesta,
+    validacion.data.activo ? 'Cliente reactivado: {nombre}' : 'Cliente desactivado: {nombre}',
+  );
 }

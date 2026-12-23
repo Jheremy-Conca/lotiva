@@ -4,6 +4,7 @@ import type { Permiso, RespuestaSesion } from '@lotiva/shared';
 import {
   Building2,
   ChevronsUpDown,
+  Contact,
   House,
   LogOut,
   ScrollText,
@@ -45,6 +46,7 @@ interface Enlace {
 
 const ENLACES: Enlace[] = [
   { href: '/', texto: 'Inicio', icono: House, permisos: [] },
+  { href: '/clientes', texto: 'Clientes', icono: Contact, permisos: ['clientes.ver'] },
   { href: '/empresa', texto: 'Empresa', icono: Building2, permisos: ['empresa.ver'] },
   {
     href: '/usuarios',

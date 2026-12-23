@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { rucValido } from '@lotiva/shared';
 
 /** Usuarios ficticios que crea `pnpm db:seed`. */
 export const ADMIN_NORTE = 'admin.norte@demo.test'; // Administrador en Demo Norte, Vendedor en Demo Sur
@@ -22,6 +23,16 @@ export function unico(): string {
 export async function abrir(page: Page, ruta: string) {
   await page.goto(ruta);
   await page.waitForLoadState('networkidle');
+}
+
+/** RUC ficticio distinto en cada corrida, con dígito verificador válido. */
+export function rucFicticio(): string {
+  const base = `209${unico().slice(-7).padStart(7, '0')}`;
+  for (let digito = 0; digito <= 9; digito++) {
+    const ruc = `${base}${String(digito)}`;
+    if (rucValido(ruc)) return ruc;
+  }
+  throw new Error('No se pudo armar un RUC de prueba');
 }
 
 export async function iniciarSesion(page: Page, correo: string, clave = contrasena()) {

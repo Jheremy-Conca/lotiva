@@ -31,7 +31,9 @@ model Empresa {
   membresias      Membresia[]
   rolPermisos     RolPermiso[]
   auditoria       Auditoria[]
-  usuariosActivos Usuario[]    @relation("EmpresaActiva")
+  usuariosActivos Usuario[]         @relation("EmpresaActiva")
+  clientes        Cliente[]
+  contactos       ClienteContacto[]
 
   @@map("empresas")
   @@schema("lotiva")
@@ -104,6 +106,8 @@ model Membresia {
   usuario Usuario @relation(fields: [usuarioId], references: [id])
   rol     Rol     @relation(fields: [empresaId, rolId], references: [empresaId, id])
 
+  clientesAsignados Cliente[]
+
   @@unique([empresaId, usuarioId])
   @@index([usuarioId])
   @@map("membresias")
@@ -128,5 +132,51 @@ model Auditoria {
 
   @@index([empresaId, fecha(sort: Desc)])
   @@map("auditoria")
+  @@schema("lotiva")
+}
+
+/// Cliente de la empresa. El documento (RUC o DNI) no se repite dentro de una empresa.
+model Cliente {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId       String   @map("empresa_id") @db.Uuid
+  /// "ruc" o "dni" (ver packages/shared).
+  tipoDocumento   String   @map("tipo_documento")
+  numeroDocumento String   @map("numero_documento")
+  nombre          String
+  direccion       String?
+  /// Persona de la empresa que atiende al cliente. Debe ser miembro de la misma empresa.
+  vendedorId      String?  @map("vendedor_id") @db.Uuid
+  notas           String?
+  activo          Boolean  @default(true)
+  creadoEn        DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn   DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa   Empresa           @relation(fields: [empresaId], references: [id])
+  vendedor  Membresia?        @relation(fields: [empresaId, vendedorId], references: [empresaId, usuarioId])
+  contactos ClienteContacto[]
+
+  @@unique([empresaId, tipoDocumento, numeroDocumento])
+  @@unique([empresaId, id])
+  @@index([empresaId, nombre])
+  @@map("clientes")
+  @@schema("lotiva")
+}
+
+/// Persona de contacto de un cliente.
+model ClienteContacto {
+  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId String  @map("empresa_id") @db.Uuid
+  clienteId String  @map("cliente_id") @db.Uuid
+  /// Orden en que se muestran.
+  orden     Int
+  nombre    String
+  telefono  String?
+  correo    String?
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+  cliente Cliente @relation(fields: [empresaId, clienteId], references: [empresaId, id])
+
+  @@index([empresaId, clienteId])
+  @@map("cliente_contactos")
   @@schema("lotiva")
 }

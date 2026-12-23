@@ -159,7 +159,7 @@ describe('GET /sesion', () => {
     const sesion = await sesionDe(IDS.dino);
     expect(sesion.empresas.map((e) => e.id)).toEqual([IDS.empresaX]);
     expect(sesion.empresaActiva).toMatchObject({ id: IDS.empresaX, rol: { codigo: 'vendedor' } });
-    expect(sesion.permisos).toEqual(['empresa.ver']);
+    expect(sesion.permisos).toEqual(['empresa.ver', 'clientes.ver', 'clientes.editar']);
   });
 });
 
@@ -173,7 +173,7 @@ describe('PUT /sesion/empresa-activa', () => {
     expect(estado).toBe(200);
     const sesion = respuestaSesionSchema.parse(cuerpo);
     expect(sesion.empresaActiva).toMatchObject({ id: IDS.empresaY, rol: { codigo: 'vendedor' } });
-    expect(sesion.permisos).toEqual(['empresa.ver']);
+    expect(sesion.permisos).toEqual(['empresa.ver', 'clientes.ver', 'clientes.editar']);
     // La elección queda guardada en el servidor.
     expect((await sesionDe(IDS.carla)).empresaActiva?.id).toBe(IDS.empresaY);
 
