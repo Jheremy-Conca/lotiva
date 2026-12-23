@@ -35,6 +35,13 @@ import {
   proformaSchema,
   respuestaClientesSchema,
   respuestaProductosSchema,
+  almacenSchema,
+  cambioActivoAlmacenSchema,
+  datosAlmacenSchema,
+  cambioActivoProveedorSchema,
+  datosProveedorSchema,
+  proveedorDuplicadoSchema,
+  proveedorSchema,
   type ClienteResumen,
   type PrecioSugerido,
   type ProductoResumen,
@@ -570,4 +577,127 @@ export async function anularProforma(proformaId: string, datos: unknown): Promis
   const validacion = anulacionProformaSchema.safeParse(datos);
   if (!validacion.success) return errorDeValidacion(validacion.error);
   return cambiarEstadoProforma(proformaId, 'anular', validacion.data, 'Proforma anulada: {numero}');
+}
+
+// Almacenes ----------------------------------------------------------------------
+
+function resultadoAlmacen(respuesta: RespuestaApi, exito: string): EstadoAccion {
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 200 && respuesta.estado !== 201) {
+    return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  }
+  const almacen = almacenSchema.parse(respuesta.cuerpo);
+  revalidatePath('/empresa/almacenes');
+  return { tipo: 'exito', mensaje: exito.replace('{nombre}', almacen.nombre) };
+}
+
+export async function crearAlmacen(datos: unknown): Promise<EstadoAccion> {
+  const validacion = datosAlmacenSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi('/almacenes', { metodo: 'POST', cuerpo: validacion.data });
+  return resultadoAlmacen(respuesta, 'Almacén creado: {nombre}');
+}
+
+export async function editarAlmacen(almacenId: string, datos: unknown): Promise<EstadoAccion> {
+  const id = idSchema.safeParse(almacenId);
+  if (!id.success) return errorDeValidacion(id.error);
+  const validacion = datosAlmacenSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/almacenes/${id.data}`, {
+    metodo: 'PUT',
+    cuerpo: validacion.data,
+  });
+  return resultadoAlmacen(respuesta, 'Almacén guardado: {nombre}');
+}
+
+export async function cambiarActivoAlmacen(
+  almacenId: string,
+  datos: unknown,
+): Promise<EstadoAccion> {
+  const id = idSchema.safeParse(almacenId);
+  if (!id.success) return errorDeValidacion(id.error);
+  const validacion = cambioActivoAlmacenSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/almacenes/${id.data}/activo`, {
+    metodo: 'PUT',
+    cuerpo: validacion.data,
+  });
+  return resultadoAlmacen(
+    respuesta,
+    validacion.data.activo ? 'Almacén reactivado: {nombre}' : 'Almacén desactivado: {nombre}',
+  );
+}
+
+// Proveedores ----------------------------------------------------------------------
+
+export interface EstadoProveedor extends EstadoAccion {
+  /** Proveedor guardado. */
+  proveedorId?: string;
+  /** Si el documento ya estaba registrado: el proveedor que ya existe. */
+  duplicadoId?: string;
+}
+
+function resultadoProveedor(respuesta: RespuestaApi, exito: string): EstadoProveedor {
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado === 409) {
+    const duplicado = proveedorDuplicadoSchema.safeParse(respuesta.cuerpo);
+    if (duplicado.success) {
+      return {
+        tipo: 'error',
+        mensaje: duplicado.data.message,
+        duplicadoId: duplicado.data.proveedorId,
+      };
+    }
+  }
+  if (respuesta.estado !== 200 && respuesta.estado !== 201) {
+    return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  }
+  const proveedor = proveedorSchema.parse(respuesta.cuerpo);
+  revalidatePath('/proveedores');
+  revalidatePath(`/proveedores/${proveedor.id}`);
+  return {
+    tipo: 'exito',
+    mensaje: exito.replace('{nombre}', proveedor.nombre),
+    proveedorId: proveedor.id,
+  };
+}
+
+export async function crearProveedor(datos: unknown): Promise<EstadoProveedor> {
+  const validacion = datosProveedorSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi('/proveedores', { metodo: 'POST', cuerpo: validacion.data });
+  return resultadoProveedor(respuesta, 'Proveedor registrado: {nombre}');
+}
+
+export async function editarProveedor(
+  proveedorId: string,
+  datos: unknown,
+): Promise<EstadoProveedor> {
+  const id = idSchema.safeParse(proveedorId);
+  if (!id.success) return errorDeValidacion(id.error);
+  const validacion = datosProveedorSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/proveedores/${id.data}`, {
+    metodo: 'PUT',
+    cuerpo: validacion.data,
+  });
+  return resultadoProveedor(respuesta, 'Cambios guardados: {nombre}');
+}
+
+export async function cambiarActivoProveedor(
+  proveedorId: string,
+  datos: unknown,
+): Promise<EstadoProveedor> {
+  const id = idSchema.safeParse(proveedorId);
+  if (!id.success) return errorDeValidacion(id.error);
+  const validacion = cambioActivoProveedorSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/proveedores/${id.data}/activo`, {
+    metodo: 'PUT',
+    cuerpo: validacion.data,
+  });
+  return resultadoProveedor(
+    respuesta,
+    validacion.data.activo ? 'Proveedor reactivado: {nombre}' : 'Proveedor desactivado: {nombre}',
+  );
 }

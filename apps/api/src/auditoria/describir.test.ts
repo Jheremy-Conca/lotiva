@@ -183,4 +183,18 @@ describe('detalle de la auditoría en frases', () => {
       ),
     ).toEqual(['Estado: Borrador → Emitida']);
   });
+
+  it('almacenes y proveedores: alta y cambios', () => {
+    expect(
+      describirCambio('crear_almacen', null, { nombre: 'Almacén Lurín', direccion: null }, ROLES),
+    ).toEqual(['Nombre: Almacén Lurín']);
+    expect(
+      describirCambio(
+        'editar_proveedor',
+        { contacto: 'Ana · 999' },
+        { contacto: 'Ana · 998' },
+        ROLES,
+      ),
+    ).toEqual(['Contacto: Ana · 999 → Ana · 998']);
+  });
 });

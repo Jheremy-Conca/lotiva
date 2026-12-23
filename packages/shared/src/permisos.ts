@@ -20,6 +20,9 @@ export const PERMISOS = [
   'proformas.crear',
   'proformas.editar',
   'proformas.anular',
+  'almacenes.editar',
+  'proveedores.ver',
+  'proveedores.editar',
 ] as const;
 
 export type Permiso = (typeof PERMISOS)[number];
@@ -43,6 +46,9 @@ export const ETIQUETAS_PERMISOS: Readonly<Record<Permiso, string>> = {
   'proformas.crear': 'Crear, editar y emitir sus propias proformas',
   'proformas.editar': 'Editar y emitir proformas de otros vendedores',
   'proformas.anular': 'Anular proformas',
+  'almacenes.editar': 'Crear, editar y desactivar almacenes',
+  'proveedores.ver': 'Ver proveedores',
+  'proveedores.editar': 'Crear y editar proveedores',
 };
 
 /** El rol Administrador siempre tiene todos los permisos y no se puede cambiar. */
@@ -51,7 +57,7 @@ export const CODIGO_ROL_ADMINISTRADOR = 'administrador';
 /** Permisos que solo tiene el Administrador: no se pueden dar a otro rol. */
 export const PERMISOS_SOLO_ADMINISTRADOR: readonly Permiso[] = ['auditoria.ver'];
 
-export type CodigoRolBase = 'administrador' | 'encargado' | 'vendedor' | 'solo_lectura';
+export type CodigoRolBase = 'administrador' | 'encargado' | 'almacen' | 'vendedor' | 'solo_lectura';
 
 /**
  * Roles con los que empieza cada empresa. El Administrador siempre tiene todos
@@ -75,7 +81,13 @@ export const ROLES_BASE: Readonly<
       'proformas.crear',
       'proformas.editar',
       'proformas.anular',
+      'proveedores.ver',
+      'proveedores.editar',
     ],
+  },
+  almacen: {
+    nombre: 'Almacén',
+    permisos: ['empresa.ver', 'productos.ver', 'proveedores.ver'],
   },
   vendedor: {
     nombre: 'Vendedor',
@@ -90,7 +102,7 @@ export const ROLES_BASE: Readonly<
   },
   solo_lectura: {
     nombre: 'Solo lectura',
-    permisos: ['empresa.ver', 'clientes.ver', 'productos.ver', 'proformas.ver'],
+    permisos: ['empresa.ver', 'clientes.ver', 'productos.ver', 'proformas.ver', 'proveedores.ver'],
   },
 };
 

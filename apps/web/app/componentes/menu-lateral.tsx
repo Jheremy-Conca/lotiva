@@ -11,6 +11,7 @@ import {
   LogOut,
   ScrollText,
   ShieldCheck,
+  Truck,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -51,6 +52,7 @@ const ENLACES: Enlace[] = [
   { href: '/clientes', texto: 'Clientes', icono: Contact, permisos: ['clientes.ver'] },
   { href: '/productos', texto: 'Productos', icono: Package, permisos: ['productos.ver'] },
   { href: '/proformas', texto: 'Proformas', icono: FileText, permisos: ['proformas.ver'] },
+  { href: '/proveedores', texto: 'Proveedores', icono: Truck, permisos: ['proveedores.ver'] },
   { href: '/empresa', texto: 'Empresa', icono: Building2, permisos: ['empresa.ver'] },
   {
     href: '/usuarios',

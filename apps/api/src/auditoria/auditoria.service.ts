@@ -102,6 +102,24 @@ export class AuditoriaService {
           `${numeroProforma(p.serie, p.correlativo)} ${p.clienteNombre}`,
         ]),
       );
+      const idsAlmacenes = filas.filter((f) => f.entidad === 'almacen').map((f) => f.entidadId);
+      const almacenes = idsAlmacenes.length
+        ? await tx.almacen.findMany({
+            where: { empresaId: contexto.empresaId, id: { in: [...new Set(idsAlmacenes)] } },
+            select: { id: true, nombre: true },
+          })
+        : [];
+      const idsProveedores = filas.filter((f) => f.entidad === 'proveedor').map((f) => f.entidadId);
+      const proveedores = idsProveedores.length
+        ? await tx.proveedor.findMany({
+            where: { empresaId: contexto.empresaId, id: { in: [...new Set(idsProveedores)] } },
+            select: { id: true, nombre: true },
+          })
+        : [];
+      const otros = new Map([
+        ...almacenes.map((a): [string, string] => [a.id, a.nombre]),
+        ...proveedores.map((p): [string, string] => [p.id, p.nombre]),
+      ]);
       const rolesPorId = new Map(roles.map((r) => [r.id, r.nombre]));
       const rolesPorCodigo = new Map(roles.map((r) => [r.codigo, r.nombre]));
       const empresa = filas.some((f) => f.entidad === 'empresa')
@@ -131,7 +149,9 @@ export class AuditoriaService {
                       ? nombresProductos.get(fila.entidadId)
                       : fila.entidad === 'proforma'
                         ? nombresProformas.get(fila.entidadId)
-                        : undefined) ?? null,
+                        : fila.entidad === 'almacen' || fila.entidad === 'proveedor'
+                          ? otros.get(fila.entidadId)
+                          : undefined) ?? null,
           detalle: describirCambio(
             fila.accion,
             fila.valorAnterior,

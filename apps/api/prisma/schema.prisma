@@ -42,6 +42,8 @@ model Empresa {
   configuracionProformas ConfiguracionProformas?
   proformas              Proforma[]
   proformaLineas         ProformaLinea[]
+  almacenes              Almacen[]
+  proveedores            Proveedor[]
 
   @@map("empresas")
   @@schema("lotiva")
@@ -395,5 +397,49 @@ model ProformaLinea {
   @@unique([proformaId, orden])
   @@index([empresaId, productoId])
   @@map("proforma_lineas")
+  @@schema("lotiva")
+}
+
+/// Lugar donde se guarda stock. El nombre no se repite en la empresa (sin importar
+/// mayúsculas). No se borra: se desactiva.
+model Almacen {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId     String   @map("empresa_id") @db.Uuid
+  nombre        String
+  direccion     String?
+  activo        Boolean  @default(true)
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@unique([empresaId, id])
+  @@map("almacenes")
+  @@schema("lotiva")
+}
+
+/// Proveedor de la empresa. El documento no se repite en la empresa. No se borra: se desactiva.
+model Proveedor {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId       String   @map("empresa_id") @db.Uuid
+  /// "ruc" o "extranjero" (ver packages/shared).
+  tipoDocumento   String   @map("tipo_documento")
+  numeroDocumento String   @map("numero_documento")
+  nombre          String
+  direccion       String?
+  contacto        String?
+  telefono        String?
+  correo          String?
+  notas           String?
+  activo          Boolean  @default(true)
+  creadoEn        DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn   DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@unique([empresaId, tipoDocumento, numeroDocumento])
+  @@unique([empresaId, id])
+  @@index([empresaId, nombre])
+  @@map("proveedores")
   @@schema("lotiva")
 }

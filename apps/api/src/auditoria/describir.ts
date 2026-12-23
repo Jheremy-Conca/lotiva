@@ -37,6 +37,19 @@ const CAMPOS_CLIENTE: readonly [string, string][] = [
   ['contactos', 'Contactos'],
 ];
 
+const CAMPOS_ALMACEN: readonly [string, string][] = [
+  ['nombre', 'Nombre'],
+  ['direccion', 'Dirección'],
+];
+
+const CAMPOS_PROVEEDOR: readonly [string, string][] = [
+  ['documento', 'Documento'],
+  ['nombre', 'Razón social'],
+  ['direccion', 'Dirección'],
+  ['contacto', 'Contacto'],
+  ['notas', 'Notas'],
+];
+
 const CAMPOS_PRODUCTO: readonly [string, string][] = [
   ['codigo', 'Código'],
   ['nombre', 'Nombre'],
@@ -69,6 +82,23 @@ const CAMPOS_PROFORMA: readonly [string, string][] = [
 /** Texto de un campo de la empresa; null o vacío se muestra como "(vacío)". */
 function textoEmpresa(valor: unknown): string {
   return typeof valor === 'string' && valor ? valor : '(vacío)';
+}
+
+/** Frases de un alta: cada campo con valor. */
+function creacion(campos: readonly [string, string][], nuevo: Valor): string[] {
+  return campos
+    .filter(([clave]) => texto(nuevo, clave))
+    .map(([clave, etiqueta]) => `${etiqueta}: ${textoEmpresa(campo(nuevo, clave))}`);
+}
+
+/** Frases de un cambio: cada campo que cambió, antes → después. */
+function edicion(campos: readonly [string, string][], anterior: Valor, nuevo: Valor): string[] {
+  return campos
+    .filter(([clave]) => campo(anterior, clave) !== undefined && campo(nuevo, clave) !== undefined)
+    .map(
+      ([clave, etiqueta]) =>
+        `${etiqueta}: ${textoEmpresa(campo(anterior, clave))} → ${textoEmpresa(campo(nuevo, clave))}`,
+    );
 }
 
 /**
@@ -184,6 +214,14 @@ export function describirCambio(
         ...(motivo ? [`Motivo: ${motivo}`] : []),
       ];
     }
+    case 'crear_almacen':
+      return creacion(CAMPOS_ALMACEN, nuevo);
+    case 'editar_almacen':
+      return edicion(CAMPOS_ALMACEN, anterior, nuevo);
+    case 'crear_proveedor':
+      return creacion(CAMPOS_PROVEEDOR, nuevo);
+    case 'editar_proveedor':
+      return edicion(CAMPOS_PROVEEDOR, anterior, nuevo);
     case 'cambiar_logo': {
       const antes = campo(anterior, 'logo');
       const despues = campo(nuevo, 'logo');

@@ -1,5 +1,7 @@
 import { configuracionProformasSchema, datosEmpresaSchema } from '@lotiva/shared';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { Button } from '@/components/ui/button';
 import { llamarApi, mensajeDeError } from '@/lib/api';
 import { sesionDePagina } from '@/lib/sesion';
 import { Encabezado, Seccion, SinPermiso } from '../../componentes/marco';
@@ -96,6 +98,11 @@ export default async function Empresa() {
             )}
           </>
         )}
+      </Seccion>
+      <Seccion titulo="Almacenes" descripcion="Lugares donde la empresa guarda su stock.">
+        <Button variant="outline" asChild>
+          <Link href="/empresa/almacenes">Ver almacenes</Link>
+        </Button>
       </Seccion>
     </>
   );
