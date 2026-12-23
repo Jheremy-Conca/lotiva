@@ -89,6 +89,35 @@ describe('permisos de proformas (paso 3, plan aprobado)', () => {
   });
 });
 
+// Paso 4, plan aprobado: rol nuevo "Almacén"; almacenes solo el Administrador; proveedores
+// los edita el Encargado y los ven quienes reciben compras.
+describe('permisos de almacenes y proveedores (paso 4, plan aprobado)', () => {
+  it.each([
+    ['administrador', true, true, true],
+    ['encargado', false, true, true],
+    ['almacen', false, true, false],
+    ['vendedor', false, false, false],
+    ['solo_lectura', false, true, false],
+  ] as const)(
+    '%s: editar almacenes %s, ver proveedores %s, editar proveedores %s',
+    (codigo, almacenes, verProveedores, editarProveedores) => {
+      const permisos: readonly string[] = ROLES_BASE[codigo].permisos;
+      expect(permisos.includes('almacenes.editar')).toBe(almacenes);
+      expect(permisos.includes('proveedores.ver')).toBe(verProveedores);
+      expect(permisos.includes('proveedores.editar')).toBe(editarProveedores);
+    },
+  );
+
+  it('el rol Almacén ve la empresa y los productos, pero no clientes ni proformas', () => {
+    expect(ROLES_BASE.almacen.nombre).toBe('Almacén');
+    const permisos: readonly string[] = ROLES_BASE.almacen.permisos;
+    expect(permisos).toContain('empresa.ver');
+    expect(permisos).toContain('productos.ver');
+    expect(permisos).not.toContain('clientes.ver');
+    expect(permisos).not.toContain('proformas.ver');
+  });
+});
+
 describe('ETIQUETAS_PERMISOS', () => {
   it('cada permiso tiene un nombre en español para la pantalla', () => {
     expect(Object.keys(ETIQUETAS_PERMISOS).sort()).toEqual([...PERMISOS].sort());

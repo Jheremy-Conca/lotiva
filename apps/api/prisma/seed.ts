@@ -62,6 +62,9 @@ async function crearEmpresas(): Promise<void> {
         skipDuplicates: true,
       });
     }
+    if ((await prisma.almacen.count({ where: { empresaId: empresa.id } })) === 0) {
+      await prisma.almacen.create({ data: { empresaId: empresa.id, nombre: 'Almacén principal' } });
+    }
     console.log(`Empresa ficticia lista: ${empresa.razonSocial}`);
   }
 }

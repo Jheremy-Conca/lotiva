@@ -103,6 +103,12 @@ Módulos de la API: auth, empresas, clientes, productos, precios, cotizaciones, 
 - El precio de referencia de un cliente es el de su última proforma emitida.
 - Editar una proforma emitida la devuelve a borrador; hay que emitirla de nuevo.
 - Varios vendedores cotizan a la vez, cada uno con su propio WhatsApp.
+- La empresa puede tener varios almacenes.
+- El stock nunca queda negativo. La proforma no reserva stock; el pedido sí.
+- Costo promedio ponderado por producto, en soles. Las compras en dólares se convierten con su tipo de cambio.
+- Salida de lotes: primero en entrar, primero en salir. El sistema la propone y la persona puede cambiarla.
+- Un lote vencido no sale por despacho, solo por ajuste.
+- La merma se registra, sin límite.
 
 ## Pendiente de definir
 Preguntar, no asumir. Preguntar solo lo que afecte al módulo en curso.
@@ -118,10 +124,7 @@ Preguntar, no asumir. Preguntar solo lo que afecte al módulo en curso.
 - Qué hacer si un insumo no está registrado o no hay stock
 
 **Inventario**
-- Unidades, presentaciones, conversiones y merma permitida
-- Cuántos almacenes hay
-- Si una cotización reserva stock y si se permite stock negativo
-- Método de costeo, y criterio de salida de lotes
+- Unidades, presentaciones y conversiones
 
 **Facturación y proyecto**
 - Qué PSE se usará

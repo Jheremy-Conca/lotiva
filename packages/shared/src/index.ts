@@ -213,3 +213,29 @@ export {
   type RespuestaProformas,
 } from './proformas.js';
 export { montoEnLetras } from './letras.js';
+export {
+  almacenSchema,
+  cambioActivoAlmacenSchema,
+  datosAlmacenSchema,
+  respuestaAlmacenesSchema,
+  type Almacen,
+  type DatosAlmacen,
+} from './almacenes.js';
+export {
+  ETIQUETAS_TIPOS_DOCUMENTO_PROVEEDOR,
+  PROVEEDORES_POR_PAGINA,
+  TIPOS_DOCUMENTO_PROVEEDOR,
+  cambioActivoProveedorSchema,
+  datosProveedorSchema,
+  filtroProveedoresSchema,
+  proveedorDuplicadoSchema,
+  proveedorResumenSchema,
+  proveedorSchema,
+  respuestaProveedoresSchema,
+  type DatosProveedor,
+  type FiltroProveedores,
+  type Proveedor,
+  type ProveedorResumen,
+  type RespuestaProveedores,
+  type TipoDocumentoProveedor,
+} from './proveedores.js';

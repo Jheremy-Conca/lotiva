@@ -187,9 +187,11 @@ describe('roles y permisos', () => {
     const { estado, cuerpo } = await pedir('/roles', { usuario: IDS.mara });
     expect(estado).toBe(200);
     const roles = respuestaRolesSchema.parse(cuerpo);
+    // "almacen" se agregó en el paso 4 (plan aprobado).
     expect(roles.map((r) => r.codigo)).toEqual([
       'administrador',
       'encargado',
+      'almacen',
       'vendedor',
       'solo_lectura',
     ]);
