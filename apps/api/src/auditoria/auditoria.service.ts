@@ -3,6 +3,7 @@ import {
   AUDITORIA_POR_PAGINA,
   inicioDelDiaEnLima,
   numeroOrdenCompra,
+  numeroRecepcion,
   numeroProforma,
   type FiltroAuditoria,
   type RespuestaAuditoria,
@@ -124,7 +125,18 @@ export class AuditoriaService {
             select: { id: true, correlativo: true, proveedorNombre: true },
           })
         : [];
+      const idsRecepciones = filas.filter((f) => f.entidad === 'recepcion').map((f) => f.entidadId);
+      const recepciones = idsRecepciones.length
+        ? await tx.recepcion.findMany({
+            where: { empresaId: contexto.empresaId, id: { in: [...new Set(idsRecepciones)] } },
+            select: { id: true, correlativo: true, proveedorNombre: true },
+          })
+        : [];
       const otros = new Map([
+        ...recepciones.map((r): [string, string] => [
+          r.id,
+          `${numeroRecepcion(r.correlativo)} ${r.proveedorNombre}`,
+        ]),
         ...ordenes.map((o): [string, string] => [
           o.id,
           `${numeroOrdenCompra(o.correlativo)} ${o.proveedorNombre}`,
@@ -163,7 +175,8 @@ export class AuditoriaService {
                         ? nombresProformas.get(fila.entidadId)
                         : fila.entidad === 'almacen' ||
                             fila.entidad === 'proveedor' ||
-                            fila.entidad === 'orden_compra'
+                            fila.entidad === 'orden_compra' ||
+                            fila.entidad === 'recepcion'
                           ? otros.get(fila.entidadId)
                           : undefined) ?? null,
           detalle: describirCambio(

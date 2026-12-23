@@ -79,3 +79,32 @@ export async function errorDelCampo(campo: Locator): Promise<Locator> {
   if (!id) throw new Error('El campo no apunta a su mensaje de error');
   return campo.page().locator(`[id="${id}"]`);
 }
+
+// Compras: proveedor, producto en g y buscadores de los formularios.
+
+export async function crearProveedor(page: Page): Promise<string> {
+  const ruc = rucFicticio();
+  const nombre = `Proveedor ${ruc}`;
+  await abrir(page, '/proveedores/nuevo');
+  await page.getByLabel('Número de RUC').fill(ruc);
+  await page.getByLabel('Razón social').fill(nombre);
+  await page.getByRole('button', { name: 'Registrar proveedor' }).click();
+  await expect(avisoBreve(page, `Proveedor registrado: ${nombre}`)).toBeVisible();
+  return nombre;
+}
+
+export async function crearProductoEnGramos(page: Page, nombre: string) {
+  await abrir(page, '/productos/nuevo');
+  await page.getByLabel('Nombre').fill(nombre);
+  await page.getByLabel('Unidad base').click();
+  await page.getByRole('option', { name: 'g (gramo)' }).click();
+  await page.getByRole('button', { name: 'Registrar producto' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: nombre })).toBeVisible();
+}
+
+export async function elegir(page: Page, buscador: string, texto: string) {
+  const campo = page.getByRole('combobox', { name: buscador });
+  await campo.fill(texto);
+  await expect(page.getByRole('option', { name: new RegExp(texto) })).toBeVisible();
+  await campo.press('Enter');
+}

@@ -26,6 +26,10 @@ export const PERMISOS = [
   'ordenes_compra.ver',
   'ordenes_compra.editar',
   'ordenes_compra.anular',
+  'inventario.ver',
+  'inventario.costos',
+  'inventario.mover',
+  'inventario.anular',
 ] as const;
 
 export type Permiso = (typeof PERMISOS)[number];
@@ -55,6 +59,10 @@ export const ETIQUETAS_PERMISOS: Readonly<Record<Permiso, string>> = {
   'ordenes_compra.ver': 'Ver órdenes de compra (con sus costos)',
   'ordenes_compra.editar': 'Crear, editar y emitir órdenes de compra',
   'ordenes_compra.anular': 'Anular órdenes de compra',
+  'inventario.ver': 'Ver stock, lotes, recepciones y kardex',
+  'inventario.costos': 'Ver costos del inventario',
+  'inventario.mover': 'Recibir compras, ajustar, transferir y fraccionar',
+  'inventario.anular': 'Anular recepciones y movimientos de stock',
 };
 
 /** El rol Administrador siempre tiene todos los permisos y no se puede cambiar. */
@@ -92,11 +100,21 @@ export const ROLES_BASE: Readonly<
       'ordenes_compra.ver',
       'ordenes_compra.editar',
       'ordenes_compra.anular',
+      'inventario.ver',
+      'inventario.costos',
+      'inventario.mover',
+      'inventario.anular',
     ],
   },
   almacen: {
     nombre: 'Almacén',
-    permisos: ['empresa.ver', 'productos.ver', 'proveedores.ver'],
+    permisos: [
+      'empresa.ver',
+      'productos.ver',
+      'proveedores.ver',
+      'inventario.ver',
+      'inventario.mover',
+    ],
   },
   vendedor: {
     nombre: 'Vendedor',
@@ -107,11 +125,19 @@ export const ROLES_BASE: Readonly<
       'productos.ver',
       'proformas.ver',
       'proformas.crear',
+      'inventario.ver',
     ],
   },
   solo_lectura: {
     nombre: 'Solo lectura',
-    permisos: ['empresa.ver', 'clientes.ver', 'productos.ver', 'proformas.ver', 'proveedores.ver'],
+    permisos: [
+      'empresa.ver',
+      'clientes.ver',
+      'productos.ver',
+      'proformas.ver',
+      'proveedores.ver',
+      'inventario.ver',
+    ],
   },
 };
 

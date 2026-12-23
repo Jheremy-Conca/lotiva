@@ -209,6 +209,7 @@ describe('Crear', () => {
     });
     expect(orden.lineas).toEqual([
       {
+        id: expect.any(String) as unknown,
         productoId: IDS.gramos,
         codigo: 'P-00001',
         descripcion: 'Ácido ficticio',

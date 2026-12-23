@@ -75,6 +75,7 @@ const CAMPOS = {
   actualizadoEn: true,
   lineas: {
     select: {
+      id: true,
       productoId: true,
       codigo: true,
       descripcion: true,
@@ -111,6 +112,7 @@ function aOrden(fila: Fila): OrdenCompra {
     notas: fila.notas,
     tasaIgv: texto(fila.tasaIgv),
     lineas: fila.lineas.map((linea) => ({
+      id: linea.id,
       productoId: linea.productoId,
       codigo: linea.codigo,
       descripcion: linea.descripcion,
@@ -283,6 +285,10 @@ export class OrdenesCompraService {
         throw new ConflictException(
           `Esta orden ya no se puede editar: está ${ETIQUETAS_ESTADOS_ORDEN_COMPRA[actual.estado].toLowerCase()}`,
         );
+      }
+      // Las líneas de recepciones (aunque estén anuladas) apuntan a las de la orden.
+      if ((await tx.recepcion.count({ where: { ordenId: id } })) > 0) {
+        throw new ConflictException('Esta orden ya tiene recepciones: no se puede editar');
       }
       const armado = await this.armar(tx, datos, actual.tasaIgv);
       await tx.ordenCompra.update({

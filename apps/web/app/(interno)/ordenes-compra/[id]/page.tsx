@@ -3,10 +3,12 @@ import {
   formatearCantidad,
   formatearMonto,
   normalizarCantidad,
+  ESTADOS_ORDEN_RECIBIBLES,
   ordenCompraSchema,
+  respuestaRecepcionesSchema,
   type OrdenCompra,
 } from '@lotiva/shared';
-import { Pencil } from 'lucide-react';
+import { PackagePlus, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -24,6 +26,7 @@ import { formatearDia } from '@/lib/formato';
 import { sesionDePagina } from '@/lib/sesion';
 import { Encabezado, Seccion, SinPermiso } from '../../../componentes/marco';
 import { Aviso } from '../../../componentes/ui';
+import { TablaRecepciones } from '../../recepciones/tabla-recepciones';
 import { AccionesOrden } from '../acciones-orden';
 import { EstadoOrdenInsignia } from '../estado-orden';
 import { puedeAnularOrden, puedeEditarOrden, puedeEmitirOrden } from '../permisos-orden';
@@ -61,12 +64,26 @@ export default async function FichaOrden({ params }: { params: Promise<{ id: str
     anular: puedeAnularOrden(sesion, orden),
   };
   const cuando = (momento: string) => formatoMomento.format(new Date(momento));
+  const puedeRecibir =
+    (ESTADOS_ORDEN_RECIBIBLES as readonly string[]).includes(orden.estado) &&
+    sesion.permisos.includes('inventario.mover');
+  const recepciones = sesion.permisos.includes('inventario.ver')
+    ? await llamarApi(`/recepciones?ordenId=${orden.id}`)
+    : null;
 
   return (
     <>
       <Encabezado titulo={`Orden de compra ${orden.numero}`} descripcion={orden.proveedor.nombre}>
         <div className="flex items-center gap-3">
           <EstadoOrdenInsignia estado={orden.estado} />
+          {puedeRecibir && (
+            <Button asChild>
+              <Link href={`/recepciones/nueva?orden=${orden.id}`}>
+                <PackagePlus />
+                Recibir
+              </Link>
+            </Button>
+          )}
           {puedeEditarOrden(sesion, orden) && (
             <Button variant="outline" asChild>
               <Link href={`/ordenes-compra/${orden.id}/editar`}>
@@ -103,6 +120,15 @@ export default async function FichaOrden({ params }: { params: Promise<{ id: str
       )}
       <Datos orden={orden} />
       <Lineas orden={orden} />
+      {recepciones && (
+        <Seccion titulo="Recepciones de esta orden">
+          {recepciones.estado !== 200 ? (
+            <Aviso tipo="error">{mensajeDeError(recepciones.cuerpo)}</Aviso>
+          ) : (
+            <RecepcionesDeOrden cuerpo={recepciones.cuerpo} />
+          )}
+        </Seccion>
+      )}
       <div>
         <Button variant="ghost" asChild>
           <Link href="/ordenes-compra">Volver a órdenes de compra</Link>
@@ -209,5 +235,22 @@ function Lineas({ orden }: { orden: OrdenCompra }) {
         </TableFooter>
       </Table>
     </Seccion>
+  );
+}
+
+function RecepcionesDeOrden({ cuerpo }: { cuerpo: unknown }) {
+  const datos = respuestaRecepcionesSchema.parse(cuerpo);
+  if (datos.elementos.length === 0) {
+    return <p className="text-sm text-muted-foreground">Todavía no se recibió nada.</p>;
+  }
+  return (
+    <>
+      <TablaRecepciones elementos={datos.elementos} conOrden={false} />
+      {datos.total > datos.elementos.length && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          Se muestran las {datos.elementos.length} más recientes de {datos.total}.
+        </p>
+      )}
+    </>
   );
 }

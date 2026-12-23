@@ -140,3 +140,24 @@ describe('permisos de órdenes de compra (paso 4, plan aprobado)', () => {
     expect(permisos.includes('ordenes_compra.anular')).toBe(puede);
   });
 });
+
+// Paso 4, tabla aprobada: todos ven el stock; solo Administrador y Encargado ven
+// costos y anulan; Almacén recibe, ajusta, transfiere y fracciona.
+describe('permisos de inventario (paso 4, tabla aprobada)', () => {
+  it.each([
+    ['administrador', true, true, true, true],
+    ['encargado', true, true, true, true],
+    ['almacen', true, false, true, false],
+    ['vendedor', true, false, false, false],
+    ['solo_lectura', true, false, false, false],
+  ] as const)(
+    '%s: ver stock %s, ver costos %s, mover stock %s, anular %s',
+    (codigo, ver, costos, mover, anular) => {
+      const permisos: readonly string[] = ROLES_BASE[codigo].permisos;
+      expect(permisos.includes('inventario.ver')).toBe(ver);
+      expect(permisos.includes('inventario.costos')).toBe(costos);
+      expect(permisos.includes('inventario.mover')).toBe(mover);
+      expect(permisos.includes('inventario.anular')).toBe(anular);
+    },
+  );
+});

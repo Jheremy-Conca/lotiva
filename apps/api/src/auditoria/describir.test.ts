@@ -239,4 +239,39 @@ describe('órdenes de compra', () => {
       ),
     ).toEqual(['Estado: Emitida → Anulada', 'Motivo: Proveedor sin stock']);
   });
+  it('describe una recepción y su anulación', () => {
+    expect(
+      describirCambio(
+        'registrar_recepcion',
+        null,
+        {
+          numero: 'RC-00000001',
+          orden: 'OC-00000001',
+          proveedor: '20999999881 Insumos Ficticios SAC',
+          almacen: 'Almacén principal',
+          factura: 'F001-100',
+          guia: null,
+          tipoCambio: null,
+          lineas: 'P-00001 Ácido ficticio: 2 kg, lote A (vence 30/06/2027)',
+          costoTotal: 'S/ 6,200.00',
+        },
+        ROLES,
+      ),
+    ).toEqual([
+      'Orden de compra: OC-00000001',
+      'Proveedor: 20999999881 Insumos Ficticios SAC',
+      'Almacén: Almacén principal',
+      'Factura: F001-100',
+      'Productos: P-00001 Ácido ficticio: 2 kg, lote A (vence 30/06/2027)',
+      'Costo total: S/ 6,200.00',
+    ]);
+    expect(
+      describirCambio(
+        'anular_recepcion',
+        { estado: 'Registrada' },
+        { estado: 'Anulada', motivo: 'Lote equivocado' },
+        ROLES,
+      ),
+    ).toEqual(['Estado: Registrada → Anulada', 'Motivo: Lote equivocado']);
+  });
 });
