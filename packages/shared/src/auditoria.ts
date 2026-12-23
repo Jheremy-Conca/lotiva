@@ -15,6 +15,7 @@ export const TIPOS_AUDITORIA = [
   'editar_cliente',
   'crear_producto',
   'editar_producto',
+  'configurar_proformas',
 ] as const;
 export type TipoAuditoria = (typeof TIPOS_AUDITORIA)[number];
 
@@ -30,6 +31,7 @@ export const ETIQUETAS_TIPOS_AUDITORIA: Readonly<Record<TipoAuditoria, string>> 
   editar_cliente: 'Datos de cliente',
   crear_producto: 'Producto nuevo',
   editar_producto: 'Datos de producto',
+  configurar_proformas: 'Configuración de proformas',
 };
 
 /** Perú no cambia de hora en el año: Lima siempre está a UTC−5. */

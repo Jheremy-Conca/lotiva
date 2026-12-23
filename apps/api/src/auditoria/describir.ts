@@ -45,6 +45,14 @@ const CAMPOS_PRODUCTO: readonly [string, string][] = [
   ['presentaciones', 'Presentaciones'],
 ];
 
+const CAMPOS_PROFORMAS: readonly [string, string][] = [
+  ['serie', 'Serie'],
+  ['siguienteNumero', 'Siguiente número'],
+  ['tasaIgv', 'IGV'],
+  ['diasVigencia', 'Días de vigencia'],
+  ['condicionesPago', 'Condiciones de pago'],
+];
+
 /** Texto de un campo de la empresa; null o vacío se muestra como "(vacío)". */
 function textoEmpresa(valor: unknown): string {
   return typeof valor === 'string' && valor ? valor : '(vacío)';
@@ -123,6 +131,13 @@ export function describirCambio(
       );
     case 'editar_producto':
       return CAMPOS_PRODUCTO.filter(
+        ([clave]) => campo(anterior, clave) !== undefined && campo(nuevo, clave) !== undefined,
+      ).map(
+        ([clave, etiqueta]) =>
+          `${etiqueta}: ${textoEmpresa(campo(anterior, clave))} → ${textoEmpresa(campo(nuevo, clave))}`,
+      );
+    case 'configurar_proformas':
+      return CAMPOS_PROFORMAS.filter(
         ([clave]) => campo(anterior, clave) !== undefined && campo(nuevo, clave) !== undefined,
       ).map(
         ([clave, etiqueta]) =>

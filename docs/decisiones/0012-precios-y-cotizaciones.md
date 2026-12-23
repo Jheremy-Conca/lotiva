@@ -79,3 +79,16 @@ del contador están marcadas.
 - 3d: crear y editar proformas, con el precio de referencia.
 - 3e: aprobar, estados y anular.
 - 3f: PDF.
+
+## Configuración de proformas (tarea 3b)
+
+- Se guarda por empresa en `configuraciones_proformas`. Mientras no se guarde, se usan los
+  valores iniciales: serie PF01, siguiente número 1, IGV 18 %, 0 días de vigencia y sin
+  condiciones de pago.
+- **Cada serie lleva su propio correlativo** (en `numeraciones`, tipo `proforma:SERIE`).
+  Cambiar de serie no reinicia ni pierde el número de la anterior.
+- El siguiente número se puede cambiar para continuar la numeración actual. Cuando existan
+  proformas (tarea 3d), no se podrá poner un número ya usado en esa serie.
+- La ven todos los que pueden ver la empresa; la cambia quien puede editar la empresa.
+  Los cambios quedan en la auditoría.
+- En el código, el módulo de cotizaciones se llama `proformas`, como lo llama la empresa.

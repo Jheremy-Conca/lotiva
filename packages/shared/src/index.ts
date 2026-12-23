@@ -162,3 +162,17 @@ export {
   type Moneda,
   type Totales,
 } from './montos.js';
+export {
+  CONFIGURACION_PROFORMAS_INICIAL,
+  DIGITOS_NUMERO_PROFORMA,
+  LARGO_CONDICION_PAGO,
+  LARGO_SERIE,
+  MAXIMO_CONDICIONES_PAGO,
+  MAXIMO_DIAS_VIGENCIA,
+  NUMERO_PROFORMA_MAXIMO,
+  cambioConfiguracionProformasSchema,
+  configuracionProformasSchema,
+  numeroProforma,
+  type CambioConfiguracionProformas,
+  type ConfiguracionProformas,
+} from './proformas.js';
