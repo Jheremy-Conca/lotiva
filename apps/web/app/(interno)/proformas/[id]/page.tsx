@@ -30,8 +30,7 @@ import { EstadoProformaInsignia } from '../estado-proforma';
 import {
   puedeAnularProforma,
   puedeEditarProforma,
-  puedeEnviarProforma,
-  puedeRevisarProforma,
+  puedeEmitirProforma,
 } from '../permisos-proforma';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -57,12 +56,9 @@ export default async function FichaProforma({ params }: { params: Promise<{ id: 
   }
   const proforma = proformaSchema.parse(respuesta.cuerpo);
   const permisos = {
-    enviar: puedeEnviarProforma(sesion, proforma),
-    revisar: puedeRevisarProforma(sesion, proforma),
+    emitir: puedeEmitirProforma(sesion, proforma),
     anular: puedeAnularProforma(sesion, proforma),
   };
-  const esperandoAprobacion =
-    proforma.estado === 'por_aprobar' && proforma.vendedor.id === sesion.usuario.id;
 
   return (
     <>
@@ -88,7 +84,7 @@ export default async function FichaProforma({ params }: { params: Promise<{ id: 
           )}
         </div>
       </Encabezado>
-      {(permisos.enviar || permisos.revisar || permisos.anular) && (
+      {(permisos.emitir || permisos.anular) && (
         <AccionesProforma
           // Al cambiar de estado, se vuelve a montar con la proforma nueva.
           key={proforma.actualizadoEn}
@@ -96,7 +92,7 @@ export default async function FichaProforma({ params }: { params: Promise<{ id: 
           permisos={permisos}
         />
       )}
-      <Historial proforma={proforma} esperandoAprobacion={esperandoAprobacion} />
+      <Historial proforma={proforma} />
       <Datos proforma={proforma} />
       <Lineas proforma={proforma} />
       <div>
@@ -114,15 +110,9 @@ const formatoMomento = new Intl.DateTimeFormat('es-PE', {
   timeStyle: 'short',
 });
 
-/** Quién aprobó, rechazó o anuló, cuándo y por qué. */
-function Historial({
-  proforma,
-  esperandoAprobacion,
-}: {
-  proforma: Proforma;
-  esperandoAprobacion: boolean;
-}) {
-  const { revision, anulacion } = proforma;
+/** Quién la emitió o la anuló, cuándo y por qué. */
+function Historial({ proforma }: { proforma: Proforma }) {
+  const { emision, anulacion } = proforma;
   const cuando = (momento: string) => formatoMomento.format(new Date(momento));
   return (
     <>
@@ -131,20 +121,14 @@ function Historial({
           Anulada por {anulacion.por.nombre} el {cuando(anulacion.en)} · Motivo: {anulacion.motivo}
         </Aviso>
       )}
-      {revision && proforma.estado === 'rechazada' && (
-        <Aviso tipo="error">
-          Rechazada por {revision.por.nombre} el {cuando(revision.en)} · Motivo: {revision.motivo}.
-          Corrígela con Editar: al guardar vuelve a Por aprobar.
-        </Aviso>
-      )}
-      {revision && proforma.estado !== 'rechazada' && revision.motivo === null && (
+      {emision && !anulacion && (
         <Aviso tipo="exito">
-          Aprobada por {revision.por.nombre} el {cuando(revision.en)}
+          Emitida por {emision.por.nombre} el {cuando(emision.en)}
         </Aviso>
       )}
-      {esperandoAprobacion && (
+      {proforma.estado === 'borrador' && (
         <p className="text-sm text-muted-foreground">
-          Enviada a aprobación. La aprueba otra persona con permiso para aprobar proformas.
+          Borrador: su PDF lleva marca de agua. Emítela cuando esté lista para el cliente.
         </p>
       )}
     </>

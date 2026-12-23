@@ -257,8 +257,8 @@ export function FormularioProforma({
       {error && <Aviso tipo="error">{error}</Aviso>}
       {proforma && proforma.estado !== 'borrador' && (
         <p className="rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
-          Al guardar, la proforma vuelve a <strong>Por aprobar</strong> y necesita una nueva
-          aprobación.
+          Al guardar, la proforma vuelve a <strong>Borrador</strong> y hay que emitirla de nuevo.
+          Hasta entonces, su PDF lleva marca de agua.
         </p>
       )}
 

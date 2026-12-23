@@ -169,18 +169,18 @@ describe('detalle de la auditoría en frases', () => {
     expect(
       describirCambio(
         'cambiar_estado_proforma',
-        { estado: 'Por aprobar' },
-        { estado: 'Rechazada', motivo: 'Precio muy bajo' },
+        { estado: 'Emitida' },
+        { estado: 'Anulada', motivo: 'Cliente desistió' },
         ROLES,
       ),
-    ).toEqual(['Estado: Por aprobar → Rechazada', 'Motivo: Precio muy bajo']);
+    ).toEqual(['Estado: Emitida → Anulada', 'Motivo: Cliente desistió']);
     expect(
       describirCambio(
         'cambiar_estado_proforma',
         { estado: 'Borrador' },
-        { estado: 'Por aprobar' },
+        { estado: 'Emitida' },
         ROLES,
       ),
-    ).toEqual(['Estado: Borrador → Por aprobar']);
+    ).toEqual(['Estado: Borrador → Emitida']);
   });
 });

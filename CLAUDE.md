@@ -99,7 +99,9 @@ Módulos de la API: auth, empresas, clientes, productos, precios, cotizaciones, 
 ## Reglas de negocio confirmadas
 - Un cliente puede tener un precio distinto para el mismo insumo: se usa el de la última cotización de ese insumo a ese cliente.
 - Una cotización tiene desde 1 insumo, sin tope. La pantalla debe seguir fluida con cientos de líneas.
-- La persona encargada del área aprueba cada cotización antes de enviarla.
+- El vendedor emite y envía la proforma sin aprobación previa. Se aprueba el pedido cuando el cliente acepta o paga.
+- El precio de referencia de un cliente es el de su última proforma emitida.
+- Editar una proforma emitida la devuelve a borrador; hay que emitirla de nuevo.
 - Varios vendedores cotizan a la vez, cada uno con su propio WhatsApp.
 
 ## Pendiente de definir
@@ -107,14 +109,12 @@ Preguntar, no asumir. Preguntar solo lo que afecte al módulo en curso.
 
 **Clientes y precios**
 - Cómo identificar si un cliente es nuevo o existente
-- Qué cotización cuenta para el precio de referencia: enviada, aprobada o aceptada
 - Qué precio usar si nunca se le cotizó ese insumo
 - Si el precio depende de la cantidad o presentación, y si vence
 
 **Cotizaciones**
 - Monedas, tipo de cambio, y precios con o sin IGV
 - Vigencia, descuentos, redondeo y numeración
-- Qué pasa si se edita una cotización ya aprobada
 - Qué hacer si un insumo no está registrado o no hay stock
 
 **Inventario**
@@ -133,13 +133,13 @@ Un módulo a la vez. No avanzar hasta que el usuario confirme que el anterior fu
 
 1. **Base:** monorepo, CI, login, empresas, usuarios, permisos y auditoría
 2. **Clientes y productos:** unidades, presentaciones e importación desde Excel
-3. **Precios y cotizaciones:** crear, aprobar y descargar en PDF
+3. **Precios y cotizaciones:** crear, emitir y descargar en PDF
 4. **Inventario y compras:** ingresos, lotes, vencimientos, fraccionamiento y kardex
 5. **Facturación:** conexión con el PSE
 6. **Agente de cotizaciones por WhatsApp**
 7. **Venta a otras empresas:** alta de empresas y configuración propia
 
-Primera meta útil: crear una cotización, aprobarla y descargar el PDF.
+Primera meta útil: crear una cotización, emitirla y descargar el PDF.
 
 ## Agente de cotizaciones (no desarrollar todavía)
 - El agente consume la API; no toca la base de datos directamente.

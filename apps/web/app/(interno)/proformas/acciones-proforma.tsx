@@ -1,7 +1,7 @@
 'use client';
 
 import { LARGO_MOTIVO, formatearMonto, type Proforma } from '@lotiva/shared';
-import { Ban, Check, Send, X } from 'lucide-react';
+import { Ban, Send } from 'lucide-react';
 import { useId, useState, useTransition, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import {
@@ -17,17 +17,10 @@ import {
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  anularProforma,
-  aprobarProforma,
-  enviarProforma,
-  rechazarProforma,
-  type EstadoProforma,
-} from '../../acciones';
+import { anularProforma, emitirProforma, type EstadoProforma } from '../../acciones';
 
 export interface PermisosAcciones {
-  enviar: boolean;
-  revisar: boolean;
+  emitir: boolean;
   anular: boolean;
 }
 
@@ -55,64 +48,36 @@ export function AccionesProforma({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {permisos.enviar && (
-        <Button
-          disabled={ocupado}
-          onClick={() => {
-            ejecutar(() => enviarProforma(proforma.id));
-          }}
-        >
-          <Send />
-          Enviar a aprobación
-        </Button>
-      )}
-      {permisos.revisar && (
-        <>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button disabled={ocupado}>
-                <Check />
-                Aprobar
+      {permisos.emitir && (
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button disabled={ocupado}>
+              <Send />
+              Emitir
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>¿Emitir la proforma {proforma.numero}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                {proforma.cliente.nombre} · total {formatearMonto(proforma.total, proforma.moneda)}.
+                El PDF sale sin marca de agua, listo para el cliente, y sus precios quedan como
+                referencia para las próximas proformas de este cliente.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <Button
+                disabled={ocupado}
+                onClick={() => {
+                  ejecutar(() => emitirProforma(proforma.id, version));
+                }}
+              >
+                Sí, emitir
               </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>¿Aprobar la proforma {proforma.numero}?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  {proforma.cliente.nombre} · total{' '}
-                  {formatearMonto(proforma.total, proforma.moneda)}. Sus precios quedarán como
-                  referencia para las próximas proformas de este cliente.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                <Button
-                  disabled={ocupado}
-                  onClick={() => {
-                    ejecutar(() => aprobarProforma(proforma.id, version));
-                  }}
-                >
-                  Sí, aprobar
-                </Button>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-          <DialogoMotivo
-            boton={
-              <>
-                <X />
-                Rechazar
-              </>
-            }
-            titulo={`¿Rechazar la proforma ${proforma.numero}?`}
-            descripcion="El vendedor verá el motivo, podrá corregirla y volver a enviarla."
-            confirmar="Rechazar"
-            ocupado={ocupado}
-            alConfirmar={(motivo, cerrar) => {
-              ejecutar(() => rechazarProforma(proforma.id, { ...version, motivo }), cerrar);
-            }}
-          />
-        </>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       )}
       {permisos.anular && (
         <DialogoMotivo
@@ -123,7 +88,7 @@ export function AccionesProforma({
             </>
           }
           titulo={`¿Anular la proforma ${proforma.numero}?`}
-          descripcion="La proforma queda anulada para siempre: no se puede editar, enviar ni deshacer. Se conserva con el motivo."
+          descripcion="La proforma queda anulada para siempre: no se puede editar, emitir ni deshacer. Se conserva con el motivo."
           confirmar="Sí, anular"
           destructivo
           ocupado={ocupado}

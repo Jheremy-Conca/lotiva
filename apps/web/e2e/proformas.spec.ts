@@ -114,7 +114,7 @@ test('crea una proforma con el teclado, calcula los totales y la edita', async (
   await expect(
     page.getByRole('heading', { level: 1, name: /^Proforma [A-Z0-9]{4}-\d{8}$/ }),
   ).toBeVisible();
-  await expect(page.getByText('Borrador')).toBeVisible();
+  await expect(page.getByText('Borrador', { exact: true })).toBeVisible();
   await expect(page.getByText('Contado')).toBeVisible();
   await expect(page.getByRole('row', { name: new RegExp(saco) })).toContainText('S/ 630.00');
   await expect(page.getByRole('row', { name: /^Total/ })).toContainText('S/ 2,065.00');
@@ -158,11 +158,6 @@ test('un vendedor ve las proformas de otros pero no las edita', async ({ page })
   await expect(avisoBreve(page, /^Proforma guardada/)).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: /^Proforma / })).toBeVisible();
   const ficha = page.url();
-  // Nadie aprueba su propia proforma: Admin Sur la envía pero no ve "Aprobar".
-  await page.getByRole('button', { name: 'Enviar a aprobación' }).click();
-  await expect(avisoBreve(page, /^Enviada a aprobación/)).toBeVisible();
-  await expect(page.getByText('Por aprobar', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Aprobar' })).toHaveCount(0);
   await page.context().clearCookies();
 
   // admin.norte es Vendedor en Demo Sur.
@@ -184,7 +179,7 @@ test('un vendedor ve las proformas de otros pero no las edita', async ({ page })
   await expect(page.getByText('Esa proforma no existe en esta empresa')).toBeVisible();
 });
 
-test('el vendedor envía, otra persona aprueba, descarga el PDF y luego la anula con motivo', async ({
+test('el vendedor emite su proforma sin aprobación, descarga el PDF y el encargado la anula', async ({
   page,
 }) => {
   // Admin Sur prepara cliente y producto (el vendedor no crea productos).
@@ -195,7 +190,7 @@ test('el vendedor envía, otra persona aprueba, descarga el PDF y luego la anula
   await crearProducto(page, producto, 'kg (kilogramo)', '12');
   await page.context().clearCookies();
 
-  // admin.norte es Vendedor en Demo Sur: crea y envía a aprobación.
+  // admin.norte es Vendedor en Demo Sur: crea y emite, sin aprobación de nadie.
   await entrar(page, ADMIN_NORTE);
   await usarEmpresa(page, 'Demo Sur');
   await abrir(page, '/proformas/nueva');
@@ -207,26 +202,18 @@ test('el vendedor envía, otra persona aprueba, descarga el PDF y luego la anula
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /^Proforma / })).toBeVisible();
   const ficha = page.url();
-  // Antes de aprobarla solo hay vista previa (con marca de agua).
+  // Antes de emitirla solo hay vista previa (con marca de agua).
   await expect(page.getByRole('link', { name: 'Vista previa PDF' })).toBeVisible();
-  await page.getByRole('button', { name: 'Enviar a aprobación' }).click();
-  await expect(page.getByText('Enviada a aprobación. La aprueba otra persona')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Aprobar' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Anular' })).toHaveCount(0);
-  await page.context().clearCookies();
-
-  // Admin Sur la aprueba (confirmando) y después la anula.
-  await entrar(page, ADMIN_SUR);
-  await usarEmpresa(page, 'Demo Sur');
-  await abrir(page, ficha);
-  await page.getByRole('button', { name: 'Aprobar' }).click();
+  await page.getByRole('button', { name: 'Emitir' }).click();
   // 5 kg × 12 = 60.00 + IGV 10.80
   await expect(page.getByRole('alertdialog')).toContainText('S/ 70.80');
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Sí, aprobar' }).click();
-  await expect(avisoBreve(page, /^Proforma aprobada/)).toBeVisible();
-  await expect(page.getByText('Aprobada por Admin Demo Sur')).toBeVisible();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sí, emitir' }).click();
+  await expect(avisoBreve(page, /^Proforma emitida/)).toBeVisible();
+  await expect(page.getByText('Emitida por Admin Demo Norte')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Emitir' })).toHaveCount(0);
 
-  // Aprobada: el PDF se abre en otra pestaña.
+  // Emitida: el PDF se abre en otra pestaña.
   const enlacePdf = page.getByRole('link', { name: 'PDF', exact: true });
   await expect(enlacePdf).toHaveAttribute('target', '_blank');
   const pdf = await page.request.get((await enlacePdf.getAttribute('href')) ?? '');
@@ -234,7 +221,12 @@ test('el vendedor envía, otra persona aprueba, descarga el PDF y luego la anula
   expect(pdf.headers()['content-type']).toBe('application/pdf');
   expect(pdf.headers()['content-disposition']).toMatch(/filename="[A-Z0-9]+-\d{8}\.pdf"/);
   expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
+  await page.context().clearCookies();
 
+  // Admin Sur la anula con motivo (el vendedor no puede anular).
+  await entrar(page, ADMIN_SUR);
+  await usarEmpresa(page, 'Demo Sur');
+  await abrir(page, ficha);
   await page.getByRole('button', { name: 'Anular' }).click();
   const dialogo = page.getByRole('alertdialog');
   await dialogo.getByRole('button', { name: 'Sí, anular' }).click();

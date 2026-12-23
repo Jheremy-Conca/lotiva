@@ -119,13 +119,15 @@ export const PROFORMAS_POR_PAGINA = 20;
 /** Tope de seguridad. Una proforma normal tiene pocas líneas; con cientos sigue fluida. */
 export const MAXIMO_LINEAS_PROFORMA = 1000;
 
+/**
+ * El vendedor emite su proforma sin aprobación previa: lo que se aprueba es el pedido,
+ * cuando el cliente acepta o paga (se construye más adelante).
+ */
 export const ESTADOS_PROFORMA = [
   'borrador',
-  'por_aprobar',
-  'aprobada',
+  'emitida',
   'enviada',
   'aceptada',
-  'rechazada',
   'vencida',
   'anulada',
 ] as const;
@@ -133,32 +135,25 @@ export type EstadoProforma = (typeof ESTADOS_PROFORMA)[number];
 
 export const ETIQUETAS_ESTADOS_PROFORMA: Readonly<Record<EstadoProforma, string>> = {
   borrador: 'Borrador',
-  por_aprobar: 'Por aprobar',
-  aprobada: 'Aprobada',
+  emitida: 'Emitida',
   enviada: 'Enviada',
   aceptada: 'Aceptada',
-  rechazada: 'Rechazada',
   vencida: 'Vencida',
   anulada: 'Anulada',
 };
 
-/** Estados en que la proforma ya fue aprobada: su precio cuenta como referencia del cliente. */
+/** Estados en que la proforma ya se emitió: su precio cuenta como referencia del cliente. */
 export const ESTADOS_CON_PRECIO_DE_REFERENCIA: readonly EstadoProforma[] = [
-  'aprobada',
+  'emitida',
   'enviada',
   'aceptada',
 ];
 
 /**
- * Estados en que se puede editar. Un borrador sigue siendo borrador; en los demás,
- * al guardar vuelve a "Por aprobar" y necesita una nueva aprobación.
+ * Estados en que se puede editar. Un borrador sigue siendo borrador; una emitida vuelve
+ * a borrador y hay que emitirla de nuevo.
  */
-export const ESTADOS_EDITABLES: readonly EstadoProforma[] = [
-  'borrador',
-  'por_aprobar',
-  'rechazada',
-  'aprobada',
-];
+export const ESTADOS_EDITABLES: readonly EstadoProforma[] = ['borrador', 'emitida'];
 
 /** Estados desde los que se puede anular. Una anulación no se deshace. */
 export const ESTADOS_ANULABLES: readonly EstadoProforma[] = ESTADOS_PROFORMA.filter(
@@ -174,13 +169,12 @@ const motivoSchema = z
   .max(LARGO_MOTIVO, `El motivo puede tener hasta ${String(LARGO_MOTIVO)} caracteres`);
 
 /**
- * Quien aprueba o rechaza indica qué versión revisó (`actualizadoEn`): si la proforma
- * cambió mientras tanto, la API no la aprueba sin que la vuelva a ver.
+ * Al emitir se indica qué versión se vio (`actualizadoEn`): si la proforma cambió
+ * mientras tanto, la API no la emite sin que se vuelva a ver.
  */
-export const aprobacionProformaSchema = z.object({
-  actualizadoEn: z.iso.datetime({ error: 'Vuelve a abrir la proforma' }),
+export const emisionProformaSchema = z.object({
+  actualizadoEn: z.iso.datetime({ error: 'Falta la versión de la proforma' }),
 });
-export const rechazoProformaSchema = aprobacionProformaSchema.extend({ motivo: motivoSchema });
 export const anulacionProformaSchema = z.object({ motivo: motivoSchema });
 
 export const lineaProformaSchema = z.object({
@@ -273,10 +267,8 @@ export const proformaSchema = z.object({
   gravado: z.string(),
   igv: z.string(),
   total: z.string(),
-  /** Última aprobación o rechazo. Se borra al editarla. */
-  revision: z
-    .object({ por: personaSchema, en: z.iso.datetime(), motivo: z.string().nullable() })
-    .nullable(),
+  /** Quién la emitió y cuándo. Se borra al editarla (vuelve a borrador). */
+  emision: z.object({ por: personaSchema, en: z.iso.datetime() }).nullable(),
   anulacion: z.object({ por: personaSchema, en: z.iso.datetime(), motivo: z.string() }).nullable(),
   actualizadoEn: z.iso.datetime(),
 });
@@ -335,7 +327,7 @@ export const consultaPrecioSugeridoSchema = z.object({
 });
 
 /**
- * Precio que se propone al agregar un producto: el de la última proforma aprobada a ese
+ * Precio que se propone al agregar un producto: el de la última proforma emitida a ese
  * cliente, en la misma moneda; si no hay, el precio de lista en esa moneda; si no, nada.
  */
 export const precioSugeridoSchema = z.discriminatedUnion('origen', [

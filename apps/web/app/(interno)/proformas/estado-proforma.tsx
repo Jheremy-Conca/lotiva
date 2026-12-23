@@ -4,11 +4,9 @@ import { cn } from '@/lib/utils';
 
 const ESTILOS: Partial<Record<EstadoProforma, string>> = {
   borrador: 'text-muted-foreground',
-  por_aprobar: 'border-amber-500/50 text-amber-700 dark:text-amber-400',
-  aprobada: 'border-exito/50 text-exito',
+  emitida: 'border-exito/50 text-exito',
   enviada: 'border-primary/50 text-primary',
   aceptada: 'border-exito/50 text-exito',
-  rechazada: 'border-destructive/50 text-destructive',
   anulada: 'text-muted-foreground line-through',
 };
 
