@@ -17,6 +17,26 @@ export const correoSchema = z
   .toLowerCase()
   .pipe(z.email('Correo no válido').max(254, 'Correo demasiado largo'));
 
+/** Formulario de inicio de sesión. Supabase Auth valida la contraseña real. */
+export const inicioSesionSchema = z.object({
+  correo: correoSchema,
+  contrasena: z.string().min(1, 'Escribe tu contraseña'),
+});
+
+/** Formulario para pedir el enlace de recuperación. */
+export const recuperarContrasenaSchema = z.object({ correo: correoSchema });
+
+/** Formulario de contraseña nueva: cumple las reglas y se repite igual. */
+export const nuevaContrasenaSchema = z
+  .object({
+    contrasena: contrasenaSchema,
+    repetir: z.string(),
+  })
+  .refine((datos) => datos.contrasena === datos.repetir, {
+    error: 'Las contraseñas no coinciden',
+    path: ['repetir'],
+  });
+
 /** Lo que envía quien invita. La empresa nunca viene aquí: sale de la sesión. */
 export const invitacionSchema = z.object({
   correo: correoSchema,

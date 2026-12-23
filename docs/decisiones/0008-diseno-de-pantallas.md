@@ -32,7 +32,20 @@ Fecha: 2026-12-23
 - El menú lateral deja espacio para los módulos que vienen (clientes, productos, cotizaciones…).
 - El menú oculta opciones solo por comodidad: la API sigue validando cada permiso.
 
-## Pendiente (siguientes partes de la tarea 7)
+## Pantallas de administración (tarea 7b)
 
-- 7b: pasar Usuarios, Roles, Auditoría y Empresa al nuevo diseño, con React Hook Form + Zod.
+- Las pantallas internas comparten un layout (`app/(interno)/layout.tsx`) con el menú. Al
+  navegar, el menú se queda y solo el contenido muestra los bloques de carga o el error.
+- **Formularios:** React Hook Form con los mismos esquemas Zod de `packages/shared`. Los errores
+  se muestran junto a cada campo antes de enviar. Las acciones del servidor vuelven a validar y
+  la API valida otra vez: el navegador nunca es la única revisión.
+- **Confirmaciones** en ventana para desactivar a una persona, quitar el logo y cambiar
+  permisos. La de permisos resume qué se agrega y qué se quita.
+- **Avisos breves** (sonner) cuando algo sale bien; los errores quedan escritos en el
+  formulario hasta corregirlos.
+- Cada pantalla contempla carga, vacío ("Todavía no hay…", "Ningún … coincide"), error y falta
+  de permiso.
+
+## Pendiente
+
 - 7c: pruebas de navegador con Playwright, también en GitHub.

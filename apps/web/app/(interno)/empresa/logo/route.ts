@@ -1,4 +1,4 @@
-import { llamarApiArchivo } from '../../../lib/api';
+import { llamarApiArchivo } from '@/lib/api';
 
 /**
  * Logo de la empresa activa. El navegador no habla con Storage: la web lo pide

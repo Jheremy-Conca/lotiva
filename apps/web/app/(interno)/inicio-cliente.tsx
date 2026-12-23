@@ -2,9 +2,9 @@
 
 import type { RespuestaSesion } from '@lotiva/shared';
 import { useActionState } from 'react';
-import { cambiarEmpresa, type EstadoAccion } from './acciones';
-import { nombreEmpresa } from './componentes/selector-empresa';
-import { Aviso, Boton } from './componentes/ui';
+import { cambiarEmpresa, type EstadoAccion } from '../acciones';
+import { nombreEmpresa } from '../componentes/selector-empresa';
+import { Aviso, Boton } from '../componentes/ui';
 
 const INICIAL: EstadoAccion = { tipo: 'inicial', mensaje: '' };
 
