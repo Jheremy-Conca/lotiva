@@ -86,3 +86,26 @@ export function Aviso({ tipo, children }: { tipo: 'error' | 'exito'; children: R
     </Alert>
   );
 }
+
+/** Bloque con título dentro de una pantalla. */
+export function Seccion({
+  titulo,
+  descripcion,
+  children,
+}: {
+  titulo: string;
+  descripcion?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">
+          <h2>{titulo}</h2>
+        </CardTitle>
+        {descripcion && <CardDescription>{descripcion}</CardDescription>}
+      </CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
+  );
+}

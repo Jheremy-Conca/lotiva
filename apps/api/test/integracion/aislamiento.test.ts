@@ -51,6 +51,8 @@ describe('conexión de la API', () => {
         'rol_permisos',
         'membresias',
         'auditoria',
+        'clientes',
+        'cliente_contactos',
       ]) {
         const { rows } = await cliente.query<{ total: string }>(
           `SELECT count(*) AS total FROM lotiva.${tabla}`,

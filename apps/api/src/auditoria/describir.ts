@@ -20,11 +20,21 @@ function permisos(valor: Valor): Permiso[] | undefined {
 }
 
 const estado = (activa: boolean) => (activa ? 'Activa' : 'Desactivada');
+const estadoCliente = (activo: boolean) => (activo ? 'Activo' : 'Desactivado');
 
 const CAMPOS_EMPRESA: readonly [string, string][] = [
   ['razonSocial', 'Razón social'],
   ['nombreComercial', 'Nombre comercial'],
   ['direccion', 'Dirección'],
+];
+
+const CAMPOS_CLIENTE: readonly [string, string][] = [
+  ['documento', 'Documento'],
+  ['nombre', 'Nombre'],
+  ['direccion', 'Dirección'],
+  ['vendedor', 'Vendedor'],
+  ['notas', 'Notas'],
+  ['contactos', 'Contactos'],
 ];
 
 /** Texto de un campo de la empresa; null o vacío se muestra como "(vacío)". */
@@ -58,6 +68,11 @@ export function describirCambio(
     }
     case 'desactivar':
     case 'reactivar': {
+      const antesCliente = campo(anterior, 'activo');
+      const despuesCliente = campo(nuevo, 'activo');
+      if (typeof antesCliente === 'boolean' && typeof despuesCliente === 'boolean') {
+        return [`Estado: ${estadoCliente(antesCliente)} → ${estadoCliente(despuesCliente)}`];
+      }
       const antes = campo(anterior, 'activa');
       const despues = campo(nuevo, 'activa');
       return typeof antes === 'boolean' && typeof despues === 'boolean'
@@ -78,6 +93,17 @@ export function describirCambio(
     }
     case 'editar_empresa':
       return CAMPOS_EMPRESA.filter(
+        ([clave]) => campo(anterior, clave) !== undefined && campo(nuevo, clave) !== undefined,
+      ).map(
+        ([clave, etiqueta]) =>
+          `${etiqueta}: ${textoEmpresa(campo(anterior, clave))} → ${textoEmpresa(campo(nuevo, clave))}`,
+      );
+    case 'crear_cliente':
+      return CAMPOS_CLIENTE.filter(([clave]) => texto(nuevo, clave)).map(
+        ([clave, etiqueta]) => `${etiqueta}: ${textoEmpresa(campo(nuevo, clave))}`,
+      );
+    case 'editar_cliente':
+      return CAMPOS_CLIENTE.filter(
         ([clave]) => campo(anterior, clave) !== undefined && campo(nuevo, clave) !== undefined,
       ).map(
         ([clave, etiqueta]) =>

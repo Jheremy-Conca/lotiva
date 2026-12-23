@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuditoriaModule } from './auditoria/auditoria.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { ClientesModule } from './clientes/clientes.module.js';
 import { BaseDatosModule } from './base-datos/base-datos.module.js';
 import { EmpresaModule } from './empresa/empresa.module.js';
 import { InvitacionesModule } from './invitaciones/invitaciones.module.js';
@@ -17,6 +18,7 @@ import { UsuariosModule } from './usuarios/usuarios.module.js';
     UsuariosModule,
     RolesModule,
     AuditoriaModule,
+    ClientesModule,
     SaludModule,
   ],
 })

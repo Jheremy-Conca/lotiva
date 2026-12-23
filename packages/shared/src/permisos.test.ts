@@ -30,6 +30,18 @@ describe('permisos', () => {
   });
 });
 
+describe('permisos de clientes (paso 2, tabla aprobada)', () => {
+  it.each([
+    ['encargado', true, true],
+    ['vendedor', true, true],
+    ['solo_lectura', true, false],
+  ] as const)('%s: ver %s, crear y editar %s', (codigo, ver, editar) => {
+    const permisos: readonly string[] = ROLES_BASE[codigo].permisos;
+    expect(permisos.includes('clientes.ver')).toBe(ver);
+    expect(permisos.includes('clientes.editar')).toBe(editar);
+  });
+});
+
 describe('ETIQUETAS_PERMISOS', () => {
   it('cada permiso tiene un nombre en español para la pantalla', () => {
     expect(Object.keys(ETIQUETAS_PERMISOS).sort()).toEqual([...PERMISOS].sort());

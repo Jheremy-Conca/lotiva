@@ -80,4 +80,39 @@ describe('detalle de la auditoría en frases', () => {
       'Logo: quitado',
     ]);
   });
+
+  it('cliente nuevo: lista los datos que se llenaron', () => {
+    expect(
+      describirCambio(
+        'crear_cliente',
+        null,
+        {
+          documento: 'RUC 20600000005',
+          nombre: 'Cliente Demo',
+          direccion: null,
+          vendedor: 'Vera Prueba',
+          notas: null,
+          contactos: '',
+        },
+        ROLES,
+      ),
+    ).toEqual(['Documento: RUC 20600000005', 'Nombre: Cliente Demo', 'Vendedor: Vera Prueba']);
+  });
+
+  it('cliente editado: antes y después de cada campo que cambió', () => {
+    expect(
+      describirCambio(
+        'editar_cliente',
+        { nombre: 'Cliente Demo', vendedor: null },
+        { nombre: 'Cliente Demo S.A.C.', vendedor: 'Vera Prueba' },
+        ROLES,
+      ),
+    ).toEqual(['Nombre: Cliente Demo → Cliente Demo S.A.C.', 'Vendedor: (vacío) → Vera Prueba']);
+  });
+
+  it('cliente desactivado', () => {
+    expect(describirCambio('desactivar', { activo: true }, { activo: false }, ROLES)).toEqual([
+      'Estado: Activo → Desactivado',
+    ]);
+  });
 });
