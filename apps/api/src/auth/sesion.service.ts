@@ -6,9 +6,15 @@ import {
   type Permiso,
 } from '@lotiva/shared';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
+import { idDeLogo } from '../empresa/logo.js';
 import type { SesionValidada } from './sesion.js';
 
-const CAMPOS_EMPRESA = { id: true, razonSocial: true, nombreComercial: true } as const;
+const CAMPOS_EMPRESA = {
+  id: true,
+  razonSocial: true,
+  nombreComercial: true,
+  logoRuta: true,
+} as const;
 
 @Injectable()
 export class SesionService {
@@ -36,12 +42,16 @@ export class SesionService {
     if (!datos) return null;
 
     const { empresaActivaId, ...usuario } = datos.usuario;
-    const { empresas } = datos;
+    const empresas = datos.empresas.map(({ id, razonSocial, nombreComercial }) => ({
+      id,
+      razonSocial,
+      nombreComercial,
+    }));
     // La empresa activa debe ser una donde la persona sigue siendo miembro.
     // Si no eligió ninguna y solo tiene una, se usa esa.
     const activa =
-      empresas.find((empresa) => empresa.id === empresaActivaId) ??
-      (empresas.length === 1 ? empresas[0] : undefined);
+      datos.empresas.find((empresa) => empresa.id === empresaActivaId) ??
+      (datos.empresas.length === 1 ? datos.empresas[0] : undefined);
     if (!activa) return { usuario, empresas, empresaActiva: null, permisos: [] };
 
     const rol = await this.bd.enEmpresa({ empresaId: activa.id, usuarioId }, async (tx) => {
@@ -55,7 +65,13 @@ export class SesionService {
     return {
       usuario,
       empresas,
-      empresaActiva: { ...activa, rol: { codigo: rol.codigo, nombre: rol.nombre } },
+      empresaActiva: {
+        id: activa.id,
+        razonSocial: activa.razonSocial,
+        nombreComercial: activa.nombreComercial,
+        logoId: idDeLogo(activa.logoRuta),
+        rol: { codigo: rol.codigo, nombre: rol.nombre },
+      },
       permisos: permisosDelRol(
         rol.codigo,
         rol.permisos.map((p) => p.permiso),

@@ -74,6 +74,13 @@ export class AuditoriaService {
       const personas = new Map(membresias.map((m) => [m.id, m.usuario.nombre]));
       const rolesPorId = new Map(roles.map((r) => [r.id, r.nombre]));
       const rolesPorCodigo = new Map(roles.map((r) => [r.codigo, r.nombre]));
+      const empresa = filas.some((f) => f.entidad === 'empresa')
+        ? await tx.empresa.findUnique({
+            where: { id: contexto.empresaId },
+            select: { razonSocial: true, nombreComercial: true },
+          })
+        : null;
+      const nombreEmpresa = empresa ? (empresa.nombreComercial ?? empresa.razonSocial) : undefined;
 
       return {
         elementos: filas.map((fila) => ({
@@ -86,7 +93,9 @@ export class AuditoriaService {
               ? personas.get(fila.entidadId)
               : fila.entidad === 'rol'
                 ? rolesPorId.get(fila.entidadId)
-                : undefined) ?? null,
+                : fila.entidad === 'empresa'
+                  ? nombreEmpresa
+                  : undefined) ?? null,
           detalle: describirCambio(
             fila.accion,
             fila.valorAnterior,

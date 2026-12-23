@@ -6,6 +6,7 @@ import { Aviso, Boton } from './ui';
 
 const ENLACES: { href: string; texto: string; permisos: Permiso[] }[] = [
   { href: '/', texto: 'Inicio', permisos: [] },
+  { href: '/empresa', texto: 'Empresa', permisos: ['empresa.ver'] },
   { href: '/usuarios', texto: 'Usuarios', permisos: ['usuarios.ver', 'usuarios.invitar'] },
   { href: '/roles', texto: 'Roles', permisos: ['roles.ver'] },
   { href: '/auditoria', texto: 'Auditoría', permisos: ['auditoria.ver'] },
@@ -22,6 +23,20 @@ export function Marco({ sesion, children }: { sesion?: RespuestaSesion; children
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3">
         <nav className="flex items-center gap-5 text-sm">
           <span className="text-base font-semibold">{NOMBRE_SISTEMA}</span>
+          {sesion?.empresaActiva && (
+            <span className="flex items-center gap-2 border-l border-slate-200 pl-4 font-medium">
+              {sesion.empresaActiva.logoId && (
+                // El logo pasa por la web, que lo pide a la API con la sesión.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={`/empresa/logo?v=${sesion.empresaActiva.logoId}`}
+                  alt=""
+                  className="h-7 w-auto max-w-24 object-contain"
+                />
+              )}
+              {sesion.empresaActiva.nombreComercial ?? sesion.empresaActiva.razonSocial}
+            </span>
+          )}
           {sesion?.empresaActiva &&
             enlaces.map((enlace) => (
               <Link key={enlace.href} href={enlace.href} className="text-slate-700 hover:underline">

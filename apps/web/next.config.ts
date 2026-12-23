@@ -10,7 +10,11 @@ const configuracion: NextConfig = {
   reactStrictMode: true,
   // No generar AGENTS.md: las instrucciones del proyecto están en CLAUDE.md.
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  experimental: {
+    agentUpgrade: false,
+    // El logo pesa hasta 1 MB; se deja margen para el resto del formulario.
+    serverActions: { bodySizeLimit: '2mb' },
+  },
 };
 
 export default configuracion;

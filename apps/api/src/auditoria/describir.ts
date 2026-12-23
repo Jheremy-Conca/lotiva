@@ -21,6 +21,17 @@ function permisos(valor: Valor): Permiso[] | undefined {
 
 const estado = (activa: boolean) => (activa ? 'Activa' : 'Desactivada');
 
+const CAMPOS_EMPRESA: readonly [string, string][] = [
+  ['razonSocial', 'Razón social'],
+  ['nombreComercial', 'Nombre comercial'],
+  ['direccion', 'Dirección'],
+];
+
+/** Texto de un campo de la empresa; null o vacío se muestra como "(vacío)". */
+function textoEmpresa(valor: unknown): string {
+  return typeof valor === 'string' && valor ? valor : '(vacío)';
+}
+
 /**
  * Convierte el antes y el después guardados en frases para la pantalla.
  * `roles` traduce el código de cada rol de la empresa a su nombre.
@@ -64,6 +75,21 @@ export function describirCambio(
         ...(agregados.length ? [`Permisos agregados: ${lista(agregados)}`] : []),
         ...(quitados.length ? [`Permisos quitados: ${lista(quitados)}`] : []),
       ];
+    }
+    case 'editar_empresa':
+      return CAMPOS_EMPRESA.filter(
+        ([clave]) => campo(anterior, clave) !== undefined && campo(nuevo, clave) !== undefined,
+      ).map(
+        ([clave, etiqueta]) =>
+          `${etiqueta}: ${textoEmpresa(campo(anterior, clave))} → ${textoEmpresa(campo(nuevo, clave))}`,
+      );
+    case 'cambiar_logo': {
+      const antes = campo(anterior, 'logo');
+      const despues = campo(nuevo, 'logo');
+      if (!antes && despues) return ['Logo: subido'];
+      if (antes && despues) return ['Logo: reemplazado'];
+      if (antes && !despues) return ['Logo: quitado'];
+      return [];
     }
     default:
       return [];

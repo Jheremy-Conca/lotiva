@@ -57,4 +57,27 @@ describe('detalle de la auditoría en frases', () => {
     expect(describirCambio('cambiar_rol', 'raro', 5, ROLES)).toEqual([]);
     expect(describirCambio('otro_tipo', {}, {}, ROLES)).toEqual([]);
   });
+
+  it('datos de la empresa: solo los campos que cambiaron', () => {
+    expect(
+      describirCambio(
+        'editar_empresa',
+        { nombreComercial: 'Demo', direccion: null },
+        { nombreComercial: 'Demo Norte', direccion: 'Av. Uno 1' },
+        ROLES,
+      ),
+    ).toEqual(['Nombre comercial: Demo → Demo Norte', 'Dirección: (vacío) → Av. Uno 1']);
+  });
+
+  it('logo subido, reemplazado y quitado', () => {
+    expect(describirCambio('cambiar_logo', { logo: null }, { logo: 'e/a.png' }, ROLES)).toEqual([
+      'Logo: subido',
+    ]);
+    expect(
+      describirCambio('cambiar_logo', { logo: 'e/a.png' }, { logo: 'e/b.jpg' }, ROLES),
+    ).toEqual(['Logo: reemplazado']);
+    expect(describirCambio('cambiar_logo', { logo: 'e/b.jpg' }, { logo: null }, ROLES)).toEqual([
+      'Logo: quitado',
+    ]);
+  });
 });

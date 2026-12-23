@@ -46,7 +46,11 @@ export const respuestaSesionSchema = z.object({
   empresas: z.array(empresaResumenSchema),
   /** Vacía si aún no eligió empresa (pertenece a varias) o no tiene ninguna. */
   empresaActiva: empresaResumenSchema
-    .extend({ rol: z.object({ codigo: z.string(), nombre: z.string() }) })
+    .extend({
+      rol: z.object({ codigo: z.string(), nombre: z.string() }),
+      /** Vacío si la empresa no tiene logo. */
+      logoId: z.string().nullable(),
+    })
     .nullable(),
   permisos: z.array(z.enum(PERMISOS)),
 });

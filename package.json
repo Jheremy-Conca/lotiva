@@ -18,7 +18,7 @@
     "db:migrar": "pnpm --filter @lotiva/api run db:migrar",
     "db:rol-api": "pnpm --filter @lotiva/api run db:rol-api",
     "db:seed": "pnpm --filter @lotiva/shared run build && pnpm --filter @lotiva/api run db:seed",
-    "supabase:iniciar": "supabase start",
+    "supabase:iniciar": "supabase start && supabase seed buckets",
     "supabase:detener": "supabase stop"
   },
   "devDependencies": {
