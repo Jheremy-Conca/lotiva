@@ -14,8 +14,9 @@ const configuracion: NextConfig = {
   agentRules: false,
   experimental: {
     agentUpgrade: false,
-    // El logo pesa hasta 1 MB; se deja margen para el resto del formulario.
-    serverActions: { bodySizeLimit: '2mb' },
+    // El Excel a importar pesa hasta 5 MB (el logo, hasta 1 MB); se deja margen
+    // para el resto del formulario.
+    serverActions: { bodySizeLimit: '6mb' },
   },
 };
 

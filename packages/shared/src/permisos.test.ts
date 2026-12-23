@@ -54,6 +54,18 @@ describe('permisos de productos (paso 2, tabla aprobada)', () => {
   });
 });
 
+describe('permiso de importar desde Excel (paso 2, tabla aprobada)', () => {
+  it.each([
+    ['administrador', true],
+    ['encargado', true],
+    ['vendedor', false],
+    ['solo_lectura', false],
+  ] as const)('%s: importar %s', (codigo, importar) => {
+    const permisos: readonly string[] = ROLES_BASE[codigo].permisos;
+    expect(permisos.includes('importaciones.usar')).toBe(importar);
+  });
+});
+
 describe('ETIQUETAS_PERMISOS', () => {
   it('cada permiso tiene un nombre en español para la pantalla', () => {
     expect(Object.keys(ETIQUETAS_PERMISOS).sort()).toEqual([...PERMISOS].sort());

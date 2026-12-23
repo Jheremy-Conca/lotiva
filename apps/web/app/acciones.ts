@@ -1,7 +1,14 @@
 'use server';
 
 import {
+  IMPORTACION_TAMANO_MAXIMO,
   LOGO_TAMANO_MAXIMO,
+  TIPOS_IMPORTACION,
+  huellaSchema,
+  resultadoImportacionSchema,
+  vistaPreviaImportacionSchema,
+  type ResultadoImportacion,
+  type VistaPreviaImportacion,
   cambioActivaCategoriaSchema,
   cambioActivoClienteSchema,
   cambioActivoProductoSchema,
@@ -338,4 +345,69 @@ export async function cambiarActivaCategoria(
     respuesta,
     validacion.data.activa ? 'Categoría reactivada: {nombre}' : 'Categoría desactivada: {nombre}',
   );
+}
+
+// Importar desde Excel -----------------------------------------------------------
+
+const tipoImportacionSchema = z.enum(TIPOS_IMPORTACION, { error: 'Tipo de importación no válido' });
+
+/** Revisa que venga un archivo y lo pasa a la API tal cual. */
+function archivoParaApi(datos: FormData): FormData | string {
+  const archivo = datos.get('archivo');
+  if (!(archivo instanceof File) || archivo.size === 0) return 'Elige un archivo de Excel';
+  if (archivo.size > IMPORTACION_TAMANO_MAXIMO) return 'El archivo debe pesar como máximo 5 MB';
+  const formulario = new FormData();
+  formulario.append('archivo', archivo, archivo.name);
+  return formulario;
+}
+
+export type EstadoRevision =
+  { tipo: 'error'; mensaje: string } | { tipo: 'exito'; vistaPrevia: VistaPreviaImportacion };
+
+/** Muestra qué pasaría con cada fila. No guarda nada. */
+export async function revisarImportacion(
+  tipoImportacion: string,
+  datos: FormData,
+): Promise<EstadoRevision> {
+  const tipo = tipoImportacionSchema.safeParse(tipoImportacion);
+  if (!tipo.success) return { tipo: 'error', mensaje: 'Tipo de importación no válido' };
+  const formulario = archivoParaApi(datos);
+  if (typeof formulario === 'string') return { tipo: 'error', mensaje: formulario };
+  const respuesta = await llamarApi(`/importaciones/${tipo.data}/vista-previa`, {
+    metodo: 'POST',
+    formulario,
+  });
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 200) {
+    return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  }
+  return { tipo: 'exito', vistaPrevia: vistaPreviaImportacionSchema.parse(respuesta.cuerpo) };
+}
+
+export type EstadoImportacion =
+  { tipo: 'error'; mensaje: string } | { tipo: 'exito'; resultado: ResultadoImportacion };
+
+/** Guarda todo o nada. La API vuelve a revisar el archivo antes de guardar. */
+export async function confirmarImportacion(
+  tipoImportacion: string,
+  datos: FormData,
+): Promise<EstadoImportacion> {
+  const tipo = tipoImportacionSchema.safeParse(tipoImportacion);
+  if (!tipo.success) return { tipo: 'error', mensaje: 'Tipo de importación no válido' };
+  const huella = huellaSchema.safeParse(datos.get('huella'));
+  if (!huella.success)
+    return { tipo: 'error', mensaje: 'Vuelve a revisar el archivo antes de importarlo' };
+  const formulario = archivoParaApi(datos);
+  if (typeof formulario === 'string') return { tipo: 'error', mensaje: formulario };
+  formulario.append('huella', huella.data);
+  const respuesta = await llamarApi(`/importaciones/${tipo.data}/confirmar`, {
+    metodo: 'POST',
+    formulario,
+  });
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 201) {
+    return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  }
+  revalidatePath(`/${tipo.data}`);
+  return { tipo: 'exito', resultado: resultadoImportacionSchema.parse(respuesta.cuerpo) };
 }

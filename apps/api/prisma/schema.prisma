@@ -38,6 +38,7 @@ model Empresa {
   categorias      Categoria[]
   productos       Producto[]
   presentaciones  Presentacion[]
+  importaciones   Importacion[]
 
   @@map("empresas")
   @@schema("lotiva")
@@ -56,6 +57,7 @@ model Usuario {
   empresaActiva Empresa?    @relation("EmpresaActiva", fields: [empresaActivaId], references: [id])
   membresias    Membresia[]
   auditoria     Auditoria[]
+  importaciones Importacion[]
 
   @@map("usuarios")
   @@schema("lotiva")
@@ -258,5 +260,27 @@ model Presentacion {
 
   @@index([empresaId, productoId])
   @@map("presentaciones")
+  @@schema("lotiva")
+}
+
+/// Archivo de Excel ya importado. La huella (SHA-256) evita importar dos veces el mismo archivo.
+model Importacion {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId    String   @map("empresa_id") @db.Uuid
+  /// "clientes" o "productos".
+  tipo         String
+  huella       String   @db.Char(64)
+  archivo      String
+  usuarioId    String   @map("usuario_id") @db.Uuid
+  nuevos       Int
+  actualizados Int
+  sinCambios   Int      @map("sin_cambios")
+  creadoEn     DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+  usuario Usuario @relation(fields: [usuarioId], references: [id])
+
+  @@unique([empresaId, tipo, huella])
+  @@map("importaciones")
   @@schema("lotiva")
 }

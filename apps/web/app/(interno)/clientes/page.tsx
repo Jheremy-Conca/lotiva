@@ -4,7 +4,7 @@ import {
   respuestaVendedoresSchema,
   type RespuestaClientes,
 } from '@lotiva/shared';
-import { Plus } from 'lucide-react';
+import { FileSpreadsheet, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
@@ -32,6 +32,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
   if (!sesion.empresaActiva) redirect('/');
   if (!sesion.permisos.includes('clientes.ver')) return <SinPermiso />;
   const puedeEditar = sesion.permisos.includes('clientes.editar');
+  const puedeImportar = puedeEditar && sesion.permisos.includes('importaciones.usar');
 
   const parametros = await searchParams;
   const filtros = {
@@ -52,14 +53,24 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
   return (
     <>
       <Encabezado titulo="Clientes" descripcion="Clientes de la empresa, con sus contactos.">
-        {puedeEditar && (
-          <Button asChild>
-            <Link href="/clientes/nuevo">
-              <Plus />
-              Nuevo cliente
-            </Link>
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {puedeImportar && (
+            <Button variant="outline" asChild>
+              <Link href="/clientes/importar">
+                <FileSpreadsheet />
+                Importar desde Excel
+              </Link>
+            </Button>
+          )}
+          {puedeEditar && (
+            <Button asChild>
+              <Link href="/clientes/nuevo">
+                <Plus />
+                Nuevo cliente
+              </Link>
+            </Button>
+          )}
+        </div>
       </Encabezado>
       <Seccion titulo="Lista de clientes">
         <FiltrosClientes
