@@ -123,3 +123,20 @@ describe('ETIQUETAS_PERMISOS', () => {
     expect(Object.keys(ETIQUETAS_PERMISOS).sort()).toEqual([...PERMISOS].sort());
   });
 });
+
+// Paso 4, plan aprobado: las órdenes de compra las crean, emiten y anulan el
+// Administrador y el Encargado. Llevan costos: los demás roles no las ven.
+describe('permisos de órdenes de compra (paso 4, plan aprobado)', () => {
+  it.each([
+    ['administrador', true],
+    ['encargado', true],
+    ['almacen', false],
+    ['vendedor', false],
+    ['solo_lectura', false],
+  ] as const)('%s: ver, crear y anular órdenes de compra %s', (codigo, puede) => {
+    const permisos: readonly string[] = ROLES_BASE[codigo].permisos;
+    expect(permisos.includes('ordenes_compra.ver')).toBe(puede);
+    expect(permisos.includes('ordenes_compra.editar')).toBe(puede);
+    expect(permisos.includes('ordenes_compra.anular')).toBe(puede);
+  });
+});

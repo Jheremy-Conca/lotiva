@@ -11,6 +11,7 @@ import {
   LogOut,
   ScrollText,
   ShieldCheck,
+  ShoppingCart,
   Truck,
   Users,
   type LucideIcon,
@@ -52,6 +53,12 @@ const ENLACES: Enlace[] = [
   { href: '/clientes', texto: 'Clientes', icono: Contact, permisos: ['clientes.ver'] },
   { href: '/productos', texto: 'Productos', icono: Package, permisos: ['productos.ver'] },
   { href: '/proformas', texto: 'Proformas', icono: FileText, permisos: ['proformas.ver'] },
+  {
+    href: '/ordenes-compra',
+    texto: 'Órdenes de compra',
+    icono: ShoppingCart,
+    permisos: ['ordenes_compra.ver'],
+  },
   { href: '/proveedores', texto: 'Proveedores', icono: Truck, permisos: ['proveedores.ver'] },
   { href: '/empresa', texto: 'Empresa', icono: Building2, permisos: ['empresa.ver'] },
   {

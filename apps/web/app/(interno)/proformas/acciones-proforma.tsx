@@ -102,7 +102,7 @@ export function AccionesProforma({
 }
 
 /** Confirmación que pide un motivo. Se queda abierta si la API devuelve un error. */
-function DialogoMotivo({
+export function DialogoMotivo({
   boton,
   titulo,
   descripcion,

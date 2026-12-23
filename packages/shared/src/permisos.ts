@@ -23,6 +23,9 @@ export const PERMISOS = [
   'almacenes.editar',
   'proveedores.ver',
   'proveedores.editar',
+  'ordenes_compra.ver',
+  'ordenes_compra.editar',
+  'ordenes_compra.anular',
 ] as const;
 
 export type Permiso = (typeof PERMISOS)[number];
@@ -49,6 +52,9 @@ export const ETIQUETAS_PERMISOS: Readonly<Record<Permiso, string>> = {
   'almacenes.editar': 'Crear, editar y desactivar almacenes',
   'proveedores.ver': 'Ver proveedores',
   'proveedores.editar': 'Crear y editar proveedores',
+  'ordenes_compra.ver': 'Ver órdenes de compra (con sus costos)',
+  'ordenes_compra.editar': 'Crear, editar y emitir órdenes de compra',
+  'ordenes_compra.anular': 'Anular órdenes de compra',
 };
 
 /** El rol Administrador siempre tiene todos los permisos y no se puede cambiar. */
@@ -83,6 +89,9 @@ export const ROLES_BASE: Readonly<
       'proformas.anular',
       'proveedores.ver',
       'proveedores.editar',
+      'ordenes_compra.ver',
+      'ordenes_compra.editar',
+      'ordenes_compra.anular',
     ],
   },
   almacen: {

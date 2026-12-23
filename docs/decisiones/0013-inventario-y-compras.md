@@ -43,3 +43,22 @@ Se agregó el rol base **Almacén** a cada empresa. Cada tarea suma sus permisos
   el proveedor. Datos de contacto en el mismo proveedor (contacto, teléfono, correo),
   porque suele haber uno solo. No se borran: se desactivan.
 - Los cambios de almacenes y proveedores quedan en la auditoría.
+
+## 4b — Órdenes de compra
+
+- **Número:** OC-00000001, correlativo por empresa. Sin serie configurable (no se pidió).
+- **Estados:** Borrador → Emitida → Recibida parcial → Recibida; se anula con motivo desde
+  Borrador o Emitida. Editar una emitida la devuelve a borrador, como la proforma. Con algo
+  recibido ya no se edita ni se anula (los estados "recibida" los pone la recepción, 4c).
+- **Datos:** proveedor (con copia de su documento y nombre), almacén donde se recibirá,
+  moneda (en dólares, tipo de cambio informativo), entrega esperada, condición de pago y
+  notas. El costo de inventario usará el tipo de cambio de la recepción.
+- **Unidad de compra:** cada línea se compra en la unidad del producto u otra del mismo
+  tipo (por ejemplo, kg para un producto en g). La recepción la convertirá a la unidad del
+  producto (ejemplo 4 aprobado).
+- **Costos sin IGV;** el IGV se calcula con la tasa que la empresa ya configuró para las
+  proformas (por confirmar con el contador, como allí).
+- **Quién:** solo Administrador y Encargado ven, crean, emiten y anulan órdenes, porque
+  muestran costos. El rol Almacén recibirá desde la pantalla de recepción (4c).
+- **Sin PDF por ahora:** no se pidió. Se puede agregar si la empresa envía la orden al
+  proveedor desde el sistema.

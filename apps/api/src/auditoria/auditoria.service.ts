@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   AUDITORIA_POR_PAGINA,
   inicioDelDiaEnLima,
+  numeroOrdenCompra,
   numeroProforma,
   type FiltroAuditoria,
   type RespuestaAuditoria,
@@ -116,7 +117,18 @@ export class AuditoriaService {
             select: { id: true, nombre: true },
           })
         : [];
+      const idsOrdenes = filas.filter((f) => f.entidad === 'orden_compra').map((f) => f.entidadId);
+      const ordenes = idsOrdenes.length
+        ? await tx.ordenCompra.findMany({
+            where: { empresaId: contexto.empresaId, id: { in: [...new Set(idsOrdenes)] } },
+            select: { id: true, correlativo: true, proveedorNombre: true },
+          })
+        : [];
       const otros = new Map([
+        ...ordenes.map((o): [string, string] => [
+          o.id,
+          `${numeroOrdenCompra(o.correlativo)} ${o.proveedorNombre}`,
+        ]),
         ...almacenes.map((a): [string, string] => [a.id, a.nombre]),
         ...proveedores.map((p): [string, string] => [p.id, p.nombre]),
       ]);
@@ -149,7 +161,9 @@ export class AuditoriaService {
                       ? nombresProductos.get(fila.entidadId)
                       : fila.entidad === 'proforma'
                         ? nombresProformas.get(fila.entidadId)
-                        : fila.entidad === 'almacen' || fila.entidad === 'proveedor'
+                        : fila.entidad === 'almacen' ||
+                            fila.entidad === 'proveedor' ||
+                            fila.entidad === 'orden_compra'
                           ? otros.get(fila.entidadId)
                           : undefined) ?? null,
           detalle: describirCambio(

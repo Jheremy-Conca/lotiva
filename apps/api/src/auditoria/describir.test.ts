@@ -198,3 +198,45 @@ describe('detalle de la auditoría en frases', () => {
     ).toEqual(['Contacto: Ana · 999 → Ana · 998']);
   });
 });
+
+describe('órdenes de compra', () => {
+  it('alta, cambios y estado', () => {
+    expect(
+      describirCambio(
+        'crear_orden_compra',
+        null,
+        {
+          numero: 'OC-00000001',
+          estado: 'Borrador',
+          proveedor: '20999999881 Insumos Ficticios SAC',
+          almacen: 'Almacén principal',
+          moneda: 'PEN',
+          total: 'S/ 7,316.00',
+        },
+        ROLES,
+      ),
+    ).toEqual([
+      'Estado: Borrador',
+      'Proveedor: 20999999881 Insumos Ficticios SAC',
+      'Almacén: Almacén principal',
+      'Moneda: PEN',
+      'Total: S/ 7,316.00',
+    ]);
+    expect(
+      describirCambio(
+        'editar_orden_compra',
+        { notas: null },
+        { notas: 'Entregar en la mañana' },
+        ROLES,
+      ),
+    ).toEqual(['Notas: (vacío) → Entregar en la mañana']);
+    expect(
+      describirCambio(
+        'cambiar_estado_orden_compra',
+        { estado: 'Emitida' },
+        { estado: 'Anulada', motivo: 'Proveedor sin stock' },
+        ROLES,
+      ),
+    ).toEqual(['Estado: Emitida → Anulada', 'Motivo: Proveedor sin stock']);
+  });
+});
