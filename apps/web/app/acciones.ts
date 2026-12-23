@@ -27,6 +27,15 @@ import {
   cambioRolSchema,
   invitacionSchema,
   respuestaInvitacionSchema,
+  consultaPrecioSugeridoSchema,
+  datosProformaSchema,
+  precioSugeridoSchema,
+  proformaSchema,
+  respuestaClientesSchema,
+  respuestaProductosSchema,
+  type ClienteResumen,
+  type PrecioSugerido,
+  type ProductoResumen,
 } from '@lotiva/shared';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -441,4 +450,94 @@ export async function confirmarImportacion(
   }
   revalidatePath(`/${tipo.data}`);
   return { tipo: 'exito', resultado: resultadoImportacionSchema.parse(respuesta.cuerpo) };
+}
+
+// Proformas --------------------------------------------------------------------
+
+export type EstadoBusqueda<T> =
+  { tipo: 'error'; mensaje: string } | { tipo: 'exito'; elementos: T[] };
+
+const textoBusquedaSchema = z.string().trim().max(100, 'Búsqueda demasiado larga');
+
+/** Clientes activos para elegir en una proforma (los primeros que coinciden). */
+export async function buscarClientesParaProforma(
+  texto: string,
+): Promise<EstadoBusqueda<ClienteResumen>> {
+  const busqueda = textoBusquedaSchema.safeParse(texto);
+  if (!busqueda.success)
+    return { tipo: 'error', mensaje: errorDeValidacion(busqueda.error).mensaje };
+  const consulta = new URLSearchParams({ estado: 'activos' });
+  if (busqueda.data) consulta.set('busqueda', busqueda.data);
+  const respuesta = await llamarApi(`/clientes?${consulta.toString()}`);
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 200) return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  return { tipo: 'exito', elementos: respuestaClientesSchema.parse(respuesta.cuerpo).elementos };
+}
+
+/** Productos activos para agregar a una proforma (los primeros que coinciden). */
+export async function buscarProductosParaProforma(
+  texto: string,
+): Promise<EstadoBusqueda<ProductoResumen>> {
+  const busqueda = textoBusquedaSchema.safeParse(texto);
+  if (!busqueda.success)
+    return { tipo: 'error', mensaje: errorDeValidacion(busqueda.error).mensaje };
+  const consulta = new URLSearchParams({ estado: 'activos' });
+  if (busqueda.data) consulta.set('busqueda', busqueda.data);
+  const respuesta = await llamarApi(`/productos?${consulta.toString()}`);
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 200) return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  return { tipo: 'exito', elementos: respuestaProductosSchema.parse(respuesta.cuerpo).elementos };
+}
+
+/** Precio que se propone para un producto, según el cliente y la moneda. */
+export async function pedirPrecioSugerido(
+  datos: unknown,
+): Promise<{ tipo: 'error'; mensaje: string } | { tipo: 'exito'; sugerido: PrecioSugerido }> {
+  const validacion = consultaPrecioSugeridoSchema.safeParse(datos);
+  if (!validacion.success)
+    return { tipo: 'error', mensaje: errorDeValidacion(validacion.error).mensaje };
+  const respuesta = await llamarApi(
+    `/proformas/precio-sugerido?${new URLSearchParams(validacion.data).toString()}`,
+  );
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 200) return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  return { tipo: 'exito', sugerido: precioSugeridoSchema.parse(respuesta.cuerpo) };
+}
+
+export interface EstadoProforma extends EstadoAccion {
+  /** Proforma guardada. */
+  proformaId?: string;
+}
+
+function resultadoProforma(respuesta: RespuestaApi, exito: string): EstadoProforma {
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 200 && respuesta.estado !== 201) {
+    return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  }
+  const proforma = proformaSchema.parse(respuesta.cuerpo);
+  revalidatePath('/proformas', 'layout');
+  return {
+    tipo: 'exito',
+    mensaje: exito.replace('{numero}', proforma.numero),
+    proformaId: proforma.id,
+  };
+}
+
+export async function crearProforma(datos: unknown): Promise<EstadoProforma> {
+  const validacion = datosProformaSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi('/proformas', { metodo: 'POST', cuerpo: validacion.data });
+  return resultadoProforma(respuesta, 'Proforma guardada: {numero}');
+}
+
+export async function editarProforma(proformaId: string, datos: unknown): Promise<EstadoProforma> {
+  const id = idSchema.safeParse(proformaId);
+  if (!id.success) return errorDeValidacion(id.error);
+  const validacion = datosProformaSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/proformas/${id.data}`, {
+    metodo: 'PUT',
+    cuerpo: validacion.data,
+  });
+  return resultadoProforma(respuesta, 'Cambios guardados: {numero}');
 }
