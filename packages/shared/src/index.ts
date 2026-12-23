@@ -145,3 +145,21 @@ export {
   type TipoImportacion,
   type VistaPreviaImportacion,
 } from './importaciones.js';
+export {
+  DECIMALES_IMPORTE,
+  DECIMALES_PORCENTAJE,
+  DECIMALES_PRECIO,
+  DECIMALES_TIPO_CAMBIO,
+  ETIQUETAS_MONEDAS,
+  MONEDAS,
+  SIMBOLOS_MONEDAS,
+  descuentoSchema,
+  formatearMonto,
+  importeLinea,
+  precioSchema,
+  tasaIgvSchema,
+  tipoCambioSchema,
+  totales,
+  type Moneda,
+  type Totales,
+} from './montos.js';
