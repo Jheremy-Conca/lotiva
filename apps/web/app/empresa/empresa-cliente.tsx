@@ -51,7 +51,7 @@ export function FormularioLogo({ tieneLogo }: { tieneLogo: boolean }) {
       {aviso.tipo !== 'inicial' && <Aviso tipo={aviso.tipo}>{aviso.mensaje}</Aviso>}
       <form action={accion} className="flex flex-wrap items-end gap-3">
         <label className="text-sm">
-          <span className="mb-1 block font-medium text-slate-700">
+          <span className="mb-1 block font-medium text-foreground">
             {tieneLogo ? 'Cambiar logo' : 'Subir logo'} (PNG, JPG o WebP, hasta 1 MB)
           </span>
           <input
@@ -72,7 +72,7 @@ export function FormularioLogo({ tieneLogo }: { tieneLogo: boolean }) {
           <img
             src={vistaPrevia}
             alt="Vista previa del logo"
-            className="h-16 w-auto max-w-40 rounded border border-slate-200 object-contain p-1"
+            className="h-16 w-auto max-w-40 rounded border border-border object-contain p-1"
           />
         )}
         <Boton type="submit" disabled={pendiente}>

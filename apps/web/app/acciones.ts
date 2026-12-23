@@ -37,7 +37,8 @@ export async function cambiarEmpresa(
   });
   if (estado === 401) redirect('/iniciar-sesion');
   if (estado !== 200) return { tipo: 'error', mensaje: mensajeDeError(cuerpo) };
-  revalidatePath('/');
+  // El menú y la barra superior muestran la empresa: se recargan todas las pantallas.
+  revalidatePath('/', 'layout');
   return { tipo: 'exito', mensaje: '' };
 }
 

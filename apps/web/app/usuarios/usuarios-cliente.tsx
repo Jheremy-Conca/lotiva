@@ -21,7 +21,7 @@ function SelectorRol({
       name={nombre}
       value={valor}
       onChange={(evento) => onChange?.(evento.target.value)}
-      className="rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+      className="rounded-md border border-input bg-transparent px-2 py-1.5 text-sm"
     >
       {Object.entries(ROLES_BASE).map(([codigo, rol]) => (
         <option key={codigo} value={codigo}>
@@ -44,7 +44,7 @@ export function FormularioInvitacion() {
       </div>
       <div className="flex items-end gap-3">
         <label className="text-sm">
-          <span className="mb-1 block font-medium text-slate-700">Rol</span>
+          <span className="mb-1 block font-medium text-foreground">Rol</span>
           <SelectorRol nombre="rolCodigo" valor={rol} onChange={setRol} />
         </label>
         <Boton type="submit" disabled={pendiente}>

@@ -26,7 +26,7 @@ export function FormularioPermisos({
       <input type="hidden" name="rolId" value={rol.id} />
       {estado.tipo !== 'inicial' && <Aviso tipo={estado.tipo}>{estado.mensaje}</Aviso>}
       {!rol.editable && (
-        <p className="mb-2 text-sm text-slate-600">
+        <p className="mb-2 text-sm text-muted-foreground">
           El Administrador siempre tiene todos los permisos.
         </p>
       )}
@@ -47,7 +47,7 @@ export function FormularioPermisos({
               />
               {ETIQUETAS_PERMISOS[permiso]}
               {soloAdministrador && rol.editable && (
-                <span className="text-xs text-slate-500">(solo Administrador)</span>
+                <span className="text-xs text-muted-foreground">(solo Administrador)</span>
               )}
             </label>
           );

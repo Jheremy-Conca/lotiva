@@ -8,6 +8,8 @@ if (existsSync(archivoEnv)) process.loadEnvFile(archivoEnv);
 
 const configuracion: NextConfig = {
   reactStrictMode: true,
+  // El indicador de Next (solo en desarrollo) va a la derecha para no tapar el menú de la cuenta.
+  devIndicators: { position: 'bottom-right' },
   // No generar AGENTS.md: las instrucciones del proyecto están en CLAUDE.md.
   agentRules: false,
   experimental: {

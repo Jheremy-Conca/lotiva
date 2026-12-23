@@ -66,7 +66,7 @@ export default async function Auditoria({ searchParams }: { searchParams: Promis
   );
 }
 
-const estiloCampo = 'w-full rounded-md border border-slate-300 px-3 py-2 text-sm';
+const estiloCampo = 'w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm';
 
 function FormularioFiltros({
   filtros,
@@ -78,7 +78,7 @@ function FormularioFiltros({
   return (
     <form className="mb-4 grid items-end gap-3 sm:grid-cols-5" aria-label="Filtros">
       <label className="text-sm">
-        <span className="mb-1 block font-medium text-slate-700">Desde</span>
+        <span className="mb-1 block font-medium text-foreground">Desde</span>
         <input
           type="date"
           name="desde"
@@ -87,7 +87,7 @@ function FormularioFiltros({
         />
       </label>
       <label className="text-sm">
-        <span className="mb-1 block font-medium text-slate-700">Hasta</span>
+        <span className="mb-1 block font-medium text-foreground">Hasta</span>
         <input
           type="date"
           name="hasta"
@@ -96,7 +96,7 @@ function FormularioFiltros({
         />
       </label>
       <label className="text-sm">
-        <span className="mb-1 block font-medium text-slate-700">Usuario</span>
+        <span className="mb-1 block font-medium text-foreground">Usuario</span>
         <select name="usuarioId" defaultValue={filtros.usuarioId ?? ''} className={estiloCampo}>
           <option value="">Todos</option>
           {autores.map((autor) => (
@@ -107,7 +107,7 @@ function FormularioFiltros({
         </select>
       </label>
       <label className="text-sm">
-        <span className="mb-1 block font-medium text-slate-700">Tipo</span>
+        <span className="mb-1 block font-medium text-foreground">Tipo</span>
         <select name="tipo" defaultValue={filtros.tipo ?? ''} className={estiloCampo}>
           <option value="">Todos</option>
           {TIPOS_AUDITORIA.map((tipo) => (
@@ -131,7 +131,7 @@ function Tabla({ datos, filtros }: { datos: RespuestaAuditoria; filtros: Filtros
   const hayFiltros = CAMPOS_FILTRO.some((campo) => filtros[campo]);
   if (datos.elementos.length === 0) {
     return (
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-muted-foreground">
         {hayFiltros
           ? 'Ningún cambio coincide con los filtros.'
           : 'Todavía no hay cambios registrados.'}
@@ -144,7 +144,7 @@ function Tabla({ datos, filtros }: { datos: RespuestaAuditoria; filtros: Filtros
     <>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 text-slate-600">
+          <thead className="border-b border-border text-muted-foreground">
             <tr>
               <th className="py-2 pr-3 font-medium">Fecha (Lima)</th>
               <th className="py-2 pr-3 font-medium">Quién</th>
@@ -153,7 +153,7 @@ function Tabla({ datos, filtros }: { datos: RespuestaAuditoria; filtros: Filtros
               <th className="py-2 font-medium">Detalle</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-200">
+          <tbody className="divide-y divide-border">
             {datos.elementos.map((registro) => (
               <tr key={registro.id} className="align-top">
                 <td className="py-2 pr-3 whitespace-nowrap">
@@ -166,7 +166,7 @@ function Tabla({ datos, filtros }: { datos: RespuestaAuditoria; filtros: Filtros
                   {registro.detalle.length ? (
                     registro.detalle.map((linea) => <p key={linea}>{linea}</p>)
                   ) : (
-                    <span className="text-slate-400">—</span>
+                    <span className="text-muted-foreground">—</span>
                   )}
                 </td>
               </tr>
@@ -175,7 +175,7 @@ function Tabla({ datos, filtros }: { datos: RespuestaAuditoria; filtros: Filtros
         </table>
       </div>
       <nav className="mt-4 flex items-center justify-between text-sm" aria-label="Páginas">
-        <span className="text-slate-600">
+        <span className="text-muted-foreground">
           {datos.total} cambios · página {datos.pagina} de {paginas}
         </span>
         <span className="flex gap-3">

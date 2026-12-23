@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { NOMBRE_SISTEMA } from '@lotiva/shared';
+import { ProveedorTema } from './componentes/proveedor-tema';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -9,8 +10,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="es-PE">
-      <body className="min-h-screen bg-white text-slate-900 antialiased">{children}</body>
+    // next-themes agrega la clase del tema antes de que React cargue.
+    <html lang="es-PE" suppressHydrationWarning>
+      <body className="min-h-screen antialiased">
+        <ProveedorTema>{children}</ProveedorTema>
+      </body>
     </html>
   );
 }

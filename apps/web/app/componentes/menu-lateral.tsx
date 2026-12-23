@@ -1,0 +1,177 @@
+'use client';
+
+import type { Permiso, RespuestaSesion } from '@lotiva/shared';
+import {
+  Building2,
+  ChevronsUpDown,
+  House,
+  LogOut,
+  ScrollText,
+  ShieldCheck,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebar,
+} from '@/components/ui/sidebar';
+import { cerrarSesion } from '../acciones';
+
+interface Enlace {
+  href: string;
+  texto: string;
+  icono: LucideIcon;
+  /** Basta con uno. Vacío: lo ve todo miembro. */
+  permisos: Permiso[];
+}
+
+const ENLACES: Enlace[] = [
+  { href: '/', texto: 'Inicio', icono: House, permisos: [] },
+  { href: '/empresa', texto: 'Empresa', icono: Building2, permisos: ['empresa.ver'] },
+  {
+    href: '/usuarios',
+    texto: 'Usuarios',
+    icono: Users,
+    permisos: ['usuarios.ver', 'usuarios.invitar'],
+  },
+  { href: '/roles', texto: 'Roles', icono: ShieldCheck, permisos: ['roles.ver'] },
+  { href: '/auditoria', texto: 'Auditoría', icono: ScrollText, permisos: ['auditoria.ver'] },
+];
+
+/** Iniciales para cuando la empresa no tiene logo. */
+function iniciales(nombre: string): string {
+  return nombre
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((palabra) => palabra.charAt(0).toUpperCase())
+    .join('');
+}
+
+/** Menú lateral: empresa, enlaces según permisos y la cuenta de la persona. */
+export function MenuLateral({ sesion }: { sesion: RespuestaSesion }) {
+  const ruta = usePathname();
+  const { isMobile, setOpenMobile } = useSidebar();
+  const empresa = sesion.empresaActiva;
+  const nombreEmpresa = empresa ? (empresa.nombreComercial ?? empresa.razonSocial) : null;
+  // El menú solo se ofrece con una empresa activa; la API igual valida cada permiso.
+  const enlaces = empresa
+    ? ENLACES.filter(
+        (enlace) =>
+          enlace.permisos.length === 0 || enlace.permisos.some((p) => sesion.permisos.includes(p)),
+      )
+    : ENLACES.filter((enlace) => enlace.href === '/');
+
+  return (
+    <Sidebar>
+      <SidebarHeader className="border-b border-sidebar-border">
+        <div className="flex items-center gap-3 px-2 py-1.5">
+          {empresa?.logoId ? (
+            // El logo pasa por la web, que lo pide a la API con la sesión.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={`/empresa/logo?v=${empresa.logoId}`}
+              alt=""
+              className="size-9 shrink-0 rounded-md bg-white object-contain p-0.5"
+            />
+          ) : (
+            <span
+              aria-hidden
+              className="flex size-9 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground"
+            >
+              {nombreEmpresa ? iniciales(nombreEmpresa) : '—'}
+            </span>
+          )}
+          <span className="min-w-0 truncate text-sm font-semibold" data-prueba="empresa-activa">
+            {nombreEmpresa ?? 'Sin empresa activa'}
+          </span>
+        </div>
+      </SidebarHeader>
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <nav aria-label="Menú principal">
+              <SidebarMenu>
+                {enlaces.map((enlace) => {
+                  const activo = enlace.href === '/' ? ruta === '/' : ruta.startsWith(enlace.href);
+                  return (
+                    <SidebarMenuItem key={enlace.href}>
+                      <SidebarMenuButton asChild isActive={activo}>
+                        <Link
+                          href={enlace.href}
+                          aria-current={activo ? 'page' : undefined}
+                          onClick={() => {
+                            if (isMobile) setOpenMobile(false);
+                          }}
+                        >
+                          <enlace.icono />
+                          <span>{enlace.texto}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </nav>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+
+      <SidebarFooter className="border-t border-sidebar-border">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <SidebarMenuButton size="lg" aria-label="Mi cuenta">
+                  <span className="flex min-w-0 flex-1 flex-col text-left leading-tight">
+                    <span className="truncate font-medium">{sesion.usuario.nombre}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {empresa?.rol.nombre ?? sesion.usuario.correo}
+                    </span>
+                  </span>
+                  <ChevronsUpDown className="ml-auto" />
+                </SidebarMenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="start" className="w-56">
+                <DropdownMenuLabel className="font-normal">
+                  <span className="block truncate font-medium">{sesion.usuario.nombre}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {sesion.usuario.correo}
+                  </span>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <form action={cerrarSesion}>
+                  <DropdownMenuItem asChild>
+                    <button type="submit" className="w-full">
+                      <LogOut />
+                      Cerrar sesión
+                    </button>
+                  </DropdownMenuItem>
+                </form>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+    </Sidebar>
+  );
+}

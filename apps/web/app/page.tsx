@@ -2,7 +2,6 @@ import { obtenerSesion } from '../lib/sesion';
 import { ErrorSesion, Marco, Seccion } from './componentes/marco';
 import { ElegirEmpresa } from './inicio-cliente';
 
-// Inicio provisional: muestra la sesión. Las pantallas completas llegan en la tarea 6.
 export default async function Inicio() {
   const resultado = await obtenerSesion();
   if (resultado.tipo === 'error') return <ErrorSesion mensaje={resultado.mensaje} />;
@@ -11,27 +10,27 @@ export default async function Inicio() {
 
   return (
     <Marco sesion={sesion}>
+      <h1 className="text-2xl font-semibold tracking-tight">Hola, {sesion.usuario.nombre}</h1>
       {sesion.empresas.length === 0 ? (
         <Seccion titulo="Sin empresa">
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-muted-foreground">
             Todavía no perteneces a ninguna empresa. Pide a un administrador que te invite.
           </p>
         </Seccion>
       ) : empresaActiva ? (
         <Seccion titulo={empresaActiva.nombreComercial ?? empresaActiva.razonSocial}>
-          <p className="text-sm text-slate-600">
-            {empresaActiva.razonSocial} · Tu rol: <strong>{empresaActiva.rol.nombre}</strong>
+          <p className="text-sm text-muted-foreground">
+            {empresaActiva.razonSocial} · Tu rol:{' '}
+            <strong className="text-foreground">{empresaActiva.rol.nombre}</strong>
           </p>
         </Seccion>
       ) : (
         <Seccion titulo="Elige una empresa">
-          <p className="text-sm text-slate-600">Perteneces a varias empresas.</p>
-        </Seccion>
-      )}
-
-      {sesion.empresas.length > 1 && (
-        <Seccion titulo="Tus empresas">
-          <ElegirEmpresa empresas={sesion.empresas} activaId={empresaActiva?.id ?? null} />
+          <p className="mb-4 text-sm text-muted-foreground">
+            Perteneces a varias empresas. Elige con cuál vas a trabajar; luego puedes cambiarla
+            desde la barra superior.
+          </p>
+          <ElegirEmpresa empresas={sesion.empresas} activaId={null} />
         </Seccion>
       )}
     </Marco>
