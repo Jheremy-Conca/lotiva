@@ -105,3 +105,27 @@ del contador están marcadas.
   (al editar o al importar desde Excel), con el motivo en la auditoría. La pantalla y la
   vista previa de la importación lo avisan antes de guardar.
 - La importación desde Excel no toca el precio de lista en los demás casos.
+
+## Crear y editar proformas (tarea 3d)
+
+Se entrega en dos partes: primero la API con sus pruebas (3d-1) y después las pantallas (3d-2).
+
+- **Número:** se asigna al crear, con la serie y el correlativo configurados. Diez proformas
+  creadas a la vez reciben números distintos y seguidos. Ya no se puede configurar un
+  siguiente número que ya se usó en la serie.
+- **Fecha de emisión:** el día de Lima en que se crea; no se cambia. Vencimiento = emisión +
+  días de vigencia.
+- **Vendedor:** quien la crea. No cambia aunque la edite otra persona.
+- **Copia de datos:** se guardan el documento, nombre y dirección del cliente, y el código,
+  nombre y unidad de cada producto. Si después cambian, la proforma no cambia.
+- **IGV:** la tasa de la configuración al crearla queda guardada en la proforma.
+- **Editar:** por ahora solo un borrador. El Vendedor edita solo las suyas; Encargado y
+  Administrador, todas (permiso "Editar proformas de otros vendedores").
+- **Permisos nuevos:** Ver proformas (todos los roles), Crear proformas y editar las propias
+  (Encargado y Vendedor), Editar proformas de otros vendedores (Encargado). El
+  Administrador tiene todos.
+- **Precio sugerido** al agregar un producto: el de la última proforma aprobada, enviada o
+  aceptada a ese cliente, en la misma moneda; si no hay, el precio de lista si está en esa
+  moneda; si no, ninguno y el vendedor lo escribe. Los precios no se convierten de moneda.
+- **No se borran:** la API no tiene permiso para borrar proformas en la base.
+- Cliente o producto desactivado: no se puede usar en una proforma.

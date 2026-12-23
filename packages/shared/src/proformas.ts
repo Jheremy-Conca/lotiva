@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { tasaIgvSchema } from './montos.js';
+import { MONEDAS, precioSchema, tasaIgvSchema, tipoCambioSchema } from './montos.js';
+import { UNIDADES, cantidadSchema } from './unidades.js';
 
 /**
  * Proformas (paso 3). Ver docs/decisiones/0012-precios-y-cotizaciones.md.
@@ -73,3 +74,220 @@ export const cambioConfiguracionProformasSchema = z.object({
     ),
 });
 export type CambioConfiguracionProformas = z.infer<typeof cambioConfiguracionProformasSchema>;
+
+// Fechas ------------------------------------------------------------------------------
+
+const DESFASE_LIMA_MS = 5 * 60 * 60 * 1000;
+
+/** Día de Lima (AAAA-MM-DD) de un momento. Perú no cambia de hora en el año. */
+export function diaEnLima(momento: Date): string {
+  return new Date(momento.getTime() - DESFASE_LIMA_MS).toISOString().slice(0, 10);
+}
+
+/** Suma días a un día AAAA-MM-DD. */
+export function sumarDias(dia: string, dias: number): string {
+  const fecha = new Date(`${dia}T00:00:00Z`);
+  fecha.setUTCDate(fecha.getUTCDate() + dias);
+  return fecha.toISOString().slice(0, 10);
+}
+
+// Proformas ---------------------------------------------------------------------------
+
+export const PROFORMAS_POR_PAGINA = 20;
+/** Tope de seguridad. Una proforma normal tiene pocas líneas; con cientos sigue fluida. */
+export const MAXIMO_LINEAS_PROFORMA = 1000;
+
+export const ESTADOS_PROFORMA = [
+  'borrador',
+  'por_aprobar',
+  'aprobada',
+  'enviada',
+  'aceptada',
+  'rechazada',
+  'vencida',
+  'anulada',
+] as const;
+export type EstadoProforma = (typeof ESTADOS_PROFORMA)[number];
+
+export const ETIQUETAS_ESTADOS_PROFORMA: Readonly<Record<EstadoProforma, string>> = {
+  borrador: 'Borrador',
+  por_aprobar: 'Por aprobar',
+  aprobada: 'Aprobada',
+  enviada: 'Enviada',
+  aceptada: 'Aceptada',
+  rechazada: 'Rechazada',
+  vencida: 'Vencida',
+  anulada: 'Anulada',
+};
+
+/** Estados en que la proforma ya fue aprobada: su precio cuenta como referencia del cliente. */
+export const ESTADOS_CON_PRECIO_DE_REFERENCIA: readonly EstadoProforma[] = [
+  'aprobada',
+  'enviada',
+  'aceptada',
+];
+
+/** Por ahora solo se edita un borrador (al aprobar, tarea 3e, cambia esta regla). */
+export const ESTADOS_EDITABLES: readonly EstadoProforma[] = ['borrador'];
+
+export const lineaProformaSchema = z.object({
+  productoId: z.uuid('Elige un producto'),
+  /** En la unidad base del producto. */
+  cantidad: cantidadSchema,
+  /** Valor unitario sin IGV por la unidad base. */
+  precio: precioSchema,
+});
+export type LineaProformaDatos = z.infer<typeof lineaProformaSchema>;
+
+/** Datos de una proforma al crearla o editarla. Número, fecha y totales los pone la API. */
+export const datosProformaSchema = z
+  .object({
+    clienteId: z.uuid('Elige un cliente'),
+    moneda: z.enum(MONEDAS, { error: 'Elige la moneda' }),
+    /** Solo en dólares: soles por dólar, como dato informativo. */
+    tipoCambio: z.preprocess(
+      (valor) => (valor === '' || valor === undefined ? null : valor),
+      tipoCambioSchema.nullable(),
+    ),
+    diasVigencia: enteroSchema('los días de vigencia', 0, MAXIMO_DIAS_VIGENCIA),
+    condicionPago: z.preprocess(
+      (valor) => (typeof valor === 'string' && valor.trim() === '' ? null : valor),
+      z
+        .string()
+        .trim()
+        .max(LARGO_CONDICION_PAGO, 'Condición de pago demasiado larga')
+        .nullable()
+        .default(null),
+    ),
+    lineas: z
+      .array(lineaProformaSchema)
+      .min(1, 'Agrega al menos un producto')
+      .max(MAXIMO_LINEAS_PROFORMA, `Máximo ${String(MAXIMO_LINEAS_PROFORMA)} líneas`),
+  })
+  .superRefine((datos, ctx) => {
+    if (datos.moneda === 'USD' && datos.tipoCambio === null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['tipoCambio'],
+        message: 'Escribe el tipo de cambio',
+      });
+    }
+  })
+  .transform((datos) => ({
+    ...datos,
+    // En soles no se guarda tipo de cambio.
+    tipoCambio: datos.moneda === 'USD' ? datos.tipoCambio : null,
+  }));
+export type DatosProforma = z.output<typeof datosProformaSchema>;
+
+const personaSchema = z.object({ id: z.uuid(), nombre: z.string() });
+const diaSchema = z.iso.date({ error: 'Fecha no válida' });
+
+export const lineaProformaRespuestaSchema = z.object({
+  productoId: z.uuid(),
+  /** Copia de los datos del producto al guardar. */
+  codigo: z.string(),
+  descripcion: z.string(),
+  unidad: z.enum(UNIDADES),
+  cantidad: z.string(),
+  precio: z.string(),
+  /** Valor de venta: cantidad × precio, con 2 decimales. */
+  importe: z.string(),
+});
+export type LineaProforma = z.infer<typeof lineaProformaRespuestaSchema>;
+
+export const proformaSchema = z.object({
+  id: z.uuid(),
+  numero: z.string(),
+  estado: z.enum(ESTADOS_PROFORMA),
+  /** Copia de los datos del cliente al guardar. */
+  cliente: z.object({
+    id: z.uuid(),
+    tipoDocumento: z.string(),
+    numeroDocumento: z.string(),
+    nombre: z.string(),
+    direccion: z.string().nullable(),
+  }),
+  vendedor: personaSchema,
+  moneda: z.enum(MONEDAS),
+  tipoCambio: z.string().nullable(),
+  fechaEmision: diaSchema,
+  diasVigencia: z.number().int(),
+  fechaVencimiento: diaSchema,
+  condicionPago: z.string().nullable(),
+  tasaIgv: z.string(),
+  lineas: z.array(lineaProformaRespuestaSchema),
+  gravado: z.string(),
+  igv: z.string(),
+  total: z.string(),
+  actualizadoEn: z.iso.datetime(),
+});
+export type Proforma = z.infer<typeof proformaSchema>;
+
+export const proformaResumenSchema = proformaSchema
+  .pick({
+    id: true,
+    numero: true,
+    estado: true,
+    vendedor: true,
+    moneda: true,
+    fechaEmision: true,
+    fechaVencimiento: true,
+    total: true,
+  })
+  .extend({ cliente: z.object({ id: z.uuid(), nombre: z.string() }) });
+export type ProformaResumen = z.infer<typeof proformaResumenSchema>;
+
+const opcional = <T extends z.ZodType>(esquema: T) =>
+  z.preprocess((valor) => (valor === '' ? undefined : valor), esquema.optional());
+
+/** Filtros del listado de proformas (vienen en la URL). Las fechas son días de Lima. */
+export const filtroProformasSchema = z
+  .object({
+    /** Número de proforma, o nombre o documento del cliente. */
+    busqueda: opcional(z.string().trim().max(100, 'Búsqueda demasiado larga')),
+    estado: opcional(z.enum(ESTADOS_PROFORMA, { error: 'Estado no válido' })),
+    vendedorId: opcional(z.uuid('Vendedor no válido')),
+    desde: opcional(diaSchema),
+    hasta: opcional(diaSchema),
+    pagina: z.coerce.number().int().min(1).max(10_000).default(1),
+  })
+  .refine((f) => !f.desde || !f.hasta || f.desde <= f.hasta, {
+    error: 'La fecha inicial no puede ser posterior a la final',
+    path: ['hasta'],
+  });
+export type FiltroProformas = z.infer<typeof filtroProformasSchema>;
+
+export const respuestaProformasSchema = z.object({
+  elementos: z.array(proformaResumenSchema),
+  total: z.number().int(),
+  pagina: z.number().int(),
+  porPagina: z.number().int(),
+  /** Quienes tienen proformas en la empresa, para el filtro "Vendedor". */
+  vendedores: z.array(personaSchema),
+});
+export type RespuestaProformas = z.infer<typeof respuestaProformasSchema>;
+
+// Precio sugerido ---------------------------------------------------------------------
+
+export const consultaPrecioSugeridoSchema = z.object({
+  clienteId: z.uuid('Cliente no válido'),
+  productoId: z.uuid('Producto no válido'),
+  moneda: z.enum(MONEDAS, { error: 'Moneda no válida' }),
+});
+
+/**
+ * Precio que se propone al agregar un producto: el de la última proforma aprobada a ese
+ * cliente, en la misma moneda; si no hay, el precio de lista en esa moneda; si no, nada.
+ */
+export const precioSugeridoSchema = z.discriminatedUnion('origen', [
+  z.object({
+    origen: z.literal('ultima_proforma'),
+    precio: z.string(),
+    numero: z.string(),
+    fechaEmision: diaSchema,
+  }),
+  z.object({ origen: z.literal('lista'), precio: z.string() }),
+  z.object({ origen: z.literal('ninguno') }),
+]);
+export type PrecioSugerido = z.infer<typeof precioSugeridoSchema>;

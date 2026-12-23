@@ -16,6 +16,9 @@ export const PERMISOS = [
   'productos.ver',
   'productos.editar',
   'importaciones.usar',
+  'proformas.ver',
+  'proformas.crear',
+  'proformas.editar',
 ] as const;
 
 export type Permiso = (typeof PERMISOS)[number];
@@ -35,6 +38,9 @@ export const ETIQUETAS_PERMISOS: Readonly<Record<Permiso, string>> = {
   'productos.ver': 'Ver productos',
   'productos.editar': 'Crear y editar productos y categorías',
   'importaciones.usar': 'Importar clientes y productos desde Excel',
+  'proformas.ver': 'Ver proformas',
+  'proformas.crear': 'Crear proformas y editar las propias',
+  'proformas.editar': 'Editar proformas de otros vendedores',
 };
 
 /** El rol Administrador siempre tiene todos los permisos y no se puede cambiar. */
@@ -63,15 +69,25 @@ export const ROLES_BASE: Readonly<
       'productos.ver',
       'productos.editar',
       'importaciones.usar',
+      'proformas.ver',
+      'proformas.crear',
+      'proformas.editar',
     ],
   },
   vendedor: {
     nombre: 'Vendedor',
-    permisos: ['empresa.ver', 'clientes.ver', 'clientes.editar', 'productos.ver'],
+    permisos: [
+      'empresa.ver',
+      'clientes.ver',
+      'clientes.editar',
+      'productos.ver',
+      'proformas.ver',
+      'proformas.crear',
+    ],
   },
   solo_lectura: {
     nombre: 'Solo lectura',
-    permisos: ['empresa.ver', 'clientes.ver', 'productos.ver'],
+    permisos: ['empresa.ver', 'clientes.ver', 'productos.ver', 'proformas.ver'],
   },
 };
 

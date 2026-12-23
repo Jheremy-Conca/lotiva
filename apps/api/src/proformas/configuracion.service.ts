@@ -1,7 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import {
   CONFIGURACION_PROFORMAS_INICIAL,
   normalizarCantidad,
+  numeroProforma,
   type CambioConfiguracionProformas,
   type ConfiguracionProformas,
 } from '@lotiva/shared';
@@ -42,6 +43,20 @@ export class ConfiguracionProformasService {
       // Se bloquea la empresa para que dos cambios a la vez no se pisen.
       await tx.$queryRaw`SELECT 1 FROM lotiva.empresas WHERE id = ${contexto.empresaId}::uuid FOR UPDATE`;
       const actual = await this.leer(tx, contexto.empresaId);
+      // Se bloquea el correlativo de la serie para que nadie cree una proforma a la vez.
+      await tx.$queryRaw`SELECT 1 FROM lotiva.numeraciones
+        WHERE empresa_id = ${contexto.empresaId}::uuid AND tipo = ${tipoNumeracion(cambio.serie)}
+        FOR UPDATE`;
+      const ultima = await tx.proforma.aggregate({
+        where: { empresaId: contexto.empresaId, serie: cambio.serie },
+        _max: { correlativo: true },
+      });
+      const usado = ultima._max.correlativo;
+      if (usado !== null && cambio.siguienteNumero <= usado) {
+        throw new BadRequestException(
+          `La ${numeroProforma(cambio.serie, usado)} ya existe: el siguiente número debe ser mayor que ${String(usado)}`,
+        );
+      }
       const datos = {
         serie: cambio.serie,
         tasaIgv: cambio.tasaIgv,
@@ -78,7 +93,7 @@ export class ConfiguracionProformasService {
     });
   }
 
-  private async leer(tx: Transaccion, empresaId: string): Promise<ConfiguracionProformas> {
+  async leer(tx: Transaccion, empresaId: string): Promise<ConfiguracionProformas> {
     const fila = await tx.configuracionProformas.findUnique({
       where: { empresaId },
       select: { serie: true, tasaIgv: true, diasVigencia: true, condicionesPago: true },

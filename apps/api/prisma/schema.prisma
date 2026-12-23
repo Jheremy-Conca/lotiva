@@ -40,6 +40,8 @@ model Empresa {
   presentaciones         Presentacion[]
   importaciones          Importacion[]
   configuracionProformas ConfiguracionProformas?
+  proformas              Proforma[]
+  proformaLineas         ProformaLinea[]
 
   @@map("empresas")
   @@schema("lotiva")
@@ -114,6 +116,7 @@ model Membresia {
   rol     Rol     @relation(fields: [empresaId, rolId], references: [empresaId, id])
 
   clientesAsignados Cliente[]
+  proformas         Proforma[]
 
   @@unique([empresaId, usuarioId])
   @@index([usuarioId])
@@ -161,6 +164,7 @@ model Cliente {
   empresa   Empresa           @relation(fields: [empresaId], references: [id])
   vendedor  Membresia?        @relation(fields: [empresaId, vendedorId], references: [empresaId, usuarioId])
   contactos ClienteContacto[]
+  proformas Proforma[]
 
   @@unique([empresaId, tipoDocumento, numeroDocumento])
   @@unique([empresaId, id])
@@ -223,24 +227,25 @@ model Categoria {
 
 /// Producto (insumo). El código es automático y único por empresa.
 model Producto {
-  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  empresaId     String   @map("empresa_id") @db.Uuid
-  codigo        String
-  nombre        String
-  categoriaId   String?  @map("categoria_id") @db.Uuid
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId         String   @map("empresa_id") @db.Uuid
+  codigo            String
+  nombre            String
+  categoriaId       String?  @map("categoria_id") @db.Uuid
   /// g, kg, ml, L o unidad (ver packages/shared).
-  unidadBase    String   @map("unidad_base")
+  unidadBase        String   @map("unidad_base")
   /// Precio de lista sin IGV por la unidad base. Precio y moneda van juntos o ambos vacíos.
   precioLista       Decimal? @map("precio_lista") @db.Decimal(16, 4)
   /// PEN o USD.
   monedaPrecioLista String?  @map("moneda_precio_lista")
-  activo        Boolean  @default(true)
-  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  activo            Boolean  @default(true)
+  creadoEn          DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn     DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  empresa        Empresa        @relation(fields: [empresaId], references: [id])
-  categoria      Categoria?     @relation(fields: [empresaId, categoriaId], references: [empresaId, id])
+  empresa        Empresa         @relation(fields: [empresaId], references: [id])
+  categoria      Categoria?      @relation(fields: [empresaId, categoriaId], references: [empresaId, id])
   presentaciones Presentacion[]
+  proformaLineas ProformaLinea[]
 
   @@unique([empresaId, codigo])
   @@unique([empresaId, id])
@@ -306,5 +311,75 @@ model ConfiguracionProformas {
   empresa Empresa @relation(fields: [empresaId], references: [id])
 
   @@map("configuraciones_proformas")
+  @@schema("lotiva")
+}
+
+/// Proforma (cotización) a un cliente. Guarda copia de los datos usados. No se borra.
+model Proforma {
+  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId              String   @map("empresa_id") @db.Uuid
+  serie                  String
+  correlativo            Int
+  /// Ver ESTADOS_PROFORMA en packages/shared.
+  estado                 String   @default("borrador")
+  clienteId              String   @map("cliente_id") @db.Uuid
+  clienteTipoDocumento   String   @map("cliente_tipo_documento")
+  clienteNumeroDocumento String   @map("cliente_numero_documento")
+  clienteNombre          String   @map("cliente_nombre")
+  clienteDireccion       String?  @map("cliente_direccion")
+  /// Quien la creó y la atiende.
+  vendedorId             String   @map("vendedor_id") @db.Uuid
+  /// PEN o USD.
+  moneda                 String
+  /// Solo en dólares: soles por dólar, informativo.
+  tipoCambio             Decimal? @map("tipo_cambio") @db.Decimal(7, 3)
+  fechaEmision           DateTime @map("fecha_emision") @db.Date
+  diasVigencia           Int      @map("dias_vigencia")
+  fechaVencimiento       DateTime @map("fecha_vencimiento") @db.Date
+  condicionPago          String?  @map("condicion_pago")
+  tasaIgv                Decimal  @map("tasa_igv") @db.Decimal(5, 2)
+  gravado                Decimal  @db.Decimal(16, 2)
+  igv                    Decimal  @db.Decimal(16, 2)
+  total                  Decimal  @db.Decimal(16, 2)
+  creadoEn               DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn          DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa  Empresa         @relation(fields: [empresaId], references: [id])
+  cliente  Cliente         @relation(fields: [empresaId, clienteId], references: [empresaId, id])
+  vendedor Membresia       @relation(fields: [empresaId, vendedorId], references: [empresaId, usuarioId])
+  lineas   ProformaLinea[]
+
+  @@unique([empresaId, serie, correlativo])
+  @@unique([empresaId, id])
+  @@index([empresaId, fechaEmision(sort: Desc)])
+  @@index([empresaId, clienteId])
+  @@map("proformas")
+  @@schema("lotiva")
+}
+
+/// Línea de una proforma, con copia del producto al guardar.
+model ProformaLinea {
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId   String  @map("empresa_id") @db.Uuid
+  proformaId  String  @map("proforma_id") @db.Uuid
+  orden       Int
+  productoId  String  @map("producto_id") @db.Uuid
+  codigo      String
+  descripcion String
+  /// Unidad base del producto al guardar.
+  unidad      String
+  cantidad    Decimal @db.Decimal(18, 6)
+  /// Valor unitario sin IGV.
+  precio      Decimal @db.Decimal(16, 4)
+  /// cantidad × precio, con 2 decimales.
+  importe     Decimal @db.Decimal(16, 2)
+
+  empresa  Empresa  @relation(fields: [empresaId], references: [id])
+  proforma Proforma @relation(fields: [empresaId, proformaId], references: [empresaId, id])
+  producto Producto @relation(fields: [empresaId, productoId], references: [empresaId, id])
+
+  @@unique([proformaId, orden])
+  @@index([empresaId, productoId])
+  @@map("proforma_lineas")
   @@schema("lotiva")
 }
