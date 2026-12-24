@@ -1,7 +1,7 @@
 # Plan de Lotiva
 
-Revisión del 24/12/2026: código en `main` (PR 1 a 29), `docs/decisiones/` (0001 a 0013) y el
-trabajo local del paso 5a. Se actualiza al terminar cada etapa.
+Revisión del 24/12/2026: código en `main` (PR 1 a 29), `docs/decisiones/` (0001 a 0014) y el
+paso 5a. Se actualiza al terminar cada etapa.
 
 ## 1. Estado de los módulos
 
@@ -47,48 +47,88 @@ Toda etapa termina cuando, además de lo propio:
 - los permisos y el aislamiento entre empresas están probados;
 - el usuario la probó a mano y confirmó que funciona.
 
-1. **5a Pedidos.** Terminar la prueba de navegador y abrir el PR.
-   Terminada: el ejemplo 3 (reserva) pasa en pruebas y en pantalla; el usuario crea, aprueba
-   y anula un pedido.
-2. **5b Despacho.** Sale lo reservado, por lotes (primero en entrar, editable), parcial.
+1. **5a Pedidos.** Crear desde la proforma, aprobar (reserva stock) y anular con motivo.
+   Terminada: el ejemplo 3 pasa en pruebas y en pantalla; PR abierto con pasos para probarlo.
+2. **5b Despacho.** Sale lo reservado; propone primero el lote que vence antes, editable;
+   permite despacho parcial. Lote y vencimiento obligatorios como opción de la empresa.
    Terminada: pasa el ejemplo 4; un lote vencido no sale; dos despachos a la vez no dejan
    stock negativo; cada salida aparece en el kardex.
-3. **5c Establecimientos y series.** Solo si la empresa tiene más de un local (ver preguntas).
-   Terminada: cada comprobante sale con la serie y la dirección de su local.
-4. **5d Factura y boleta, sin envío.** Desde el pedido, contado o crédito con cuotas, PDF.
-   Terminada: pasan los ejemplos 1 y 2; la numeración no salta ni se repite; guarda copia
-   de los datos del cliente, los precios y el IGV.
-5. **5e Envío al PSE (simulado).** Interfaz propia, worker con reintentos, estado, XML y CDR.
-   Terminada: pasa el ejemplo 6 (reintento sin duplicar); un error del PSE queda visible y se
-   puede reintentar.
-6. **5f Nota de crédito.** Anulación y devolución.
+3. **Ventas rápidas y seguimiento.**
+   - Bandeja por vendedor: por cotizar, enviadas, por seguir, ganadas y perdidas con motivo.
+   - Registrar una solicitud en segundos, con próxima acción y fecha.
+   - Avisos de clientes sin atender y de proformas sin respuesta.
+   - Duplicar una proforma con el último precio del cliente y el stock a la vista.
+   - Descuento por línea con motivo y auditoría; sobre el tope de la empresa, pide aprobación.
+   - Mensaje listo para copiar en WhatsApp (sin agente automático).
+
+   Terminada: un vendedor ve solo su bandeja; los avisos salen en la fecha correcta; un
+   descuento sobre el tope no se emite sin aprobación.
+
+4. **Ambiente de prueba.** Render (web, api y worker), datos ficticios, Sentry sin datos
+   personales, backup con restauración probada.
+   Terminada: el usuario prueba desde su navegador sin instalar nada; una restauración real
+   funcionó.
+5. **5c Series.** Obligatorias, un solo local, configurables por empresa.
+   Terminada: no se emite sin serie; la numeración es única por empresa y serie.
+6. **Elegir el PSE.** Lo contrata la empresa; hay un candidato, sin decidir.
+   Terminada: proveedor elegido y credenciales del ambiente de pruebas listas.
+7. **5d Factura y boleta.** Desde el pedido; contado por defecto o crédito a 15 o 30 días
+   (más de 30 pide aprobación); PDF. Nota de venta: PDF interno del pedido, sin valor tributario.
+   Terminada: pasan los ejemplos 1 y 2; la numeración no salta ni se repite; guarda copia de
+   cliente, precios e IGV; no da crédito nuevo sobre el límite ni con deuda vencida.
+8. **5e Envío al PSE (simulado).** Interfaz propia, worker con reintentos, estado, XML y CDR.
+   Terminada: pasa el ejemplo 6; un error del PSE queda visible y se puede reintentar.
+9. **5f Nota de crédito.** Anulación y devolución.
    Terminada: pasa el ejemplo 5; la devolución vuelve al lote y al kardex.
-7. **5g Guía de remisión.** Desde el despacho.
-   Terminada: la guía lleva lo despachado, sus lotes y los datos del traslado.
-8. **Nota de venta.** Solo si se confirma que se usa.
-9. **PSE real.** Cuando se elija el proveedor.
-   Terminada: los comprobantes de prueba se aceptan en el ambiente de pruebas del PSE.
-10. **Reportes básicos.** Ventas por periodo, cliente, vendedor y producto, con exportación a Excel.
-    Terminada: los totales cuadran con los comprobantes en las pruebas.
-11. **Puesta en producción.**
-    - Sentry sin datos personales.
-    - Render (web, api y worker).
-    - Bases separadas y backup con restauración probada.
-    - Revisión de permisos, kardex y facturación por un programador con experiencia.
+10. **Cuentas por cobrar simple.** Pagos parciales y deudas vencidas por cliente.
+    Terminada: el saldo cuadra con comprobantes, notas y pagos; la deuda vencida bloquea crédito.
+11. **5g Guía de remisión.** Desde el despacho; transporte propio, con vehículo y conductor.
+    Terminada: la guía lleva lo despachado, sus lotes, el vehículo y el conductor.
+12. **PSE real.** Terminada: los comprobantes se aceptan en el ambiente de pruebas del PSE.
+13. **Reportes.** Proformas sin respuesta; ventas por vendedor, cliente y producto; margen;
+    deudas vencidas; lotes por vencer; productos sin movimiento. Con exportación a Excel.
+    Terminada: los totales cuadran con los documentos en las pruebas.
+14. **Puesta en producción.** Bases separadas, backup probado, revisión de permisos, kardex y
+    facturación por un programador con experiencia.
+15. **Paso 6: agente de WhatsApp.** Piloto con un vendedor.
+16. **Paso 7: venta a otras empresas.** Alta de empresas y configuración propia.
 
-    Terminada: todo lo anterior hecho y documentado.
+## 4. Reglas de la primera empresa
 
-12. **Paso 6: agente de WhatsApp.** Piloto con un vendedor.
-13. **Paso 7: venta a otras empresas.** Alta de empresas y configuración propia.
+Van como configuración de la empresa, nunca fijas en el código; otra empresa puede tener otras.
 
-## 4. Ideas a futuro (no programar todavía)
+| Regla                                                                            | Dónde se aplica           |
+| -------------------------------------------------------------------------------- | ------------------------- |
+| Todos los productos con lote y vencimiento                                       | 5b (opción de la empresa) |
+| Proformas en dólares, precios sin IGV e IGV aparte                               | Ya existe                 |
+| Contado por defecto; crédito a 15 o 30 días; más de 30 pide aprobación           | 5d                        |
+| Límite de crédito por cliente; deuda vencida bloquea crédito nuevo               | 5d y cuentas por cobrar   |
+| Descuento y anulación por el vendedor, con motivo y auditoría; tope configurable | Ventas rápidas            |
+| Nota de venta: documento interno del pedido                                      | 5d                        |
+
+Pendiente del contador, bloquea desde la 5c: series, detracción, percepción e insumos
+fiscalizados.
+
+## 5. Respuestas provisionales (por confirmar)
+
+| Tema                                            | Provisional                                 | Se aplica en |
+| ----------------------------------------------- | ------------------------------------------- | ------------ |
+| Qué se factura                                  | Lo despachado: una factura por despacho     | 5d           |
+| Factura antes de despachar, con pago adelantado | Por confirmar; no se programa todavía       | 5d           |
+| Moneda de la factura                            | La misma de la proforma                     | 5d           |
+| Impresión                                       | A4                                          | 5d y 5g      |
+| Unidades y presentaciones                       | Las que ya existen                          | —            |
+| Quién aprueba y despacha                        | Encargado aprueba pedidos; Almacén despacha | 5a y 5b      |
+
+Con el contador: series, detracción, percepción, insumos fiscalizados, tasa y redondeo del IGV.
+
+## 6. Ideas a futuro (no programar todavía)
 
 No se programan ni se deja código preparado para ellas.
 
 - Etiquetas de lote, con su impresora.
-- Cuentas por cobrar y por pagar; límite de crédito por cliente.
+- Cuentas por pagar a proveedores.
 - Precio por cantidad o por presentación; precios con vencimiento.
-- Detracción y percepción automáticas, cuando el contador las confirme.
 - Stock mínimo y compra sugerida.
 - Conteo cíclico de inventario.
 - Lector de códigos de barras.

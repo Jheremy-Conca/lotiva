@@ -74,6 +74,8 @@ async function crearPedido(page: Page): Promise<string> {
 test('crea pedidos desde la proforma, aprueba uno y reserva su stock (ejemplo 3)', async ({
   page,
 }) => {
+  // Recorre producto, stock, cliente, dos proformas y dos pedidos: necesita más de 30 s.
+  test.slow();
   await entrar(page, ADMIN_SUR);
   await usarEmpresa(page, 'Demo Sur');
   await crearProductoEnGramos(page, producto);
