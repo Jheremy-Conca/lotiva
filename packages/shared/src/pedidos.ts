@@ -85,7 +85,11 @@ export const lineaPedidoSchema = z.object({
    * este pedido). Null en los demás estados.
    */
   disponible: z.string().nullable(),
-  /** Lo que ya salió por despacho de esa línea y lo que falta (sigue reservado). */
+  /**
+   * De esa línea: lo que está en despachos preparados (todavía en el almacén), lo que ya salió
+   * y lo que falta que salga (sigue reservado; incluye lo preparado).
+   */
+  preparado: z.string(),
   despachado: z.string(),
   pendiente: z.string(),
 });

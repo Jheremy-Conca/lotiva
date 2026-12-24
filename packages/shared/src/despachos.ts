@@ -4,9 +4,11 @@ import { compararCantidades, restarCantidades } from './inventario.js';
 import { cantidadSchema, UNIDADES } from './unidades.js';
 
 /**
- * Despacho (paso 5b): sale del almacén lo que reservó un pedido aprobado, por lotes. Se
- * propone primero el lote que vence antes; la persona puede cambiarlo. Puede ser parcial: lo
- * que falta sigue reservado. Ver docs/decisiones/0014-pedidos-y-facturacion.md.
+ * Despacho (paso 5b), en dos pasos. Preparar: el almacén elige lotes y cantidades de lo que
+ * reservó un pedido aprobado (se propone primero el lote que vence antes); sigue reservado y
+ * no sale del stock; se puede corregir o anular. Despachar: sale del stock y queda en el
+ * kardex. Puede ser parcial: lo que falta sigue reservado.
+ * Ver docs/decisiones/0014-pedidos-y-facturacion.md.
  */
 
 export const NUMERO_DESPACHO_MAXIMO = 99_999_999;
@@ -18,6 +20,14 @@ export function numeroDespacho(correlativo: number): string {
 }
 
 const diaSchema = z.iso.date({ error: 'Fecha no válida' });
+
+export const ESTADOS_DESPACHO = ['preparado', 'despachado', 'anulado'] as const;
+export type EstadoDespacho = (typeof ESTADOS_DESPACHO)[number];
+export const ETIQUETAS_ESTADOS_DESPACHO: Readonly<Record<EstadoDespacho, string>> = {
+  preparado: 'Preparado',
+  despachado: 'Despachado',
+  anulado: 'Anulado',
+};
 
 export const lineaDespachoSchema = z.object({
   productoId: z.uuid('Producto no válido'),
@@ -41,6 +51,23 @@ export const datosDespachoSchema = z.object({
     .max(MAXIMO_LINEAS_DESPACHO, `Hasta ${String(MAXIMO_LINEAS_DESPACHO)} líneas por despacho`),
 });
 export type DatosDespacho = z.infer<typeof datosDespachoSchema>;
+
+/** Corregir un despacho preparado: reemplaza la nota y las líneas. */
+export const correccionDespachoSchema = datosDespachoSchema
+  .pick({ nota: true, lineas: true })
+  .extend({
+    /** Del despacho que se corrigió: si otra persona lo cambió antes, no se pisa. */
+    actualizadoEn: z.iso.datetime({ error: 'Falta la versión del despacho' }),
+  });
+export type CorreccionDespacho = z.infer<typeof correccionDespachoSchema>;
+
+export const anulacionDespachoSchema = z.object({
+  motivo: z
+    .string({ error: 'Escribe el motivo' })
+    .trim()
+    .min(3, 'Escribe el motivo (al menos 3 caracteres)')
+    .max(300, 'El motivo puede tener hasta 300 caracteres'),
+});
 
 // Propuesta de lotes ---------------------------------------------------------------
 
@@ -110,7 +137,10 @@ export const productoParaDespachoSchema = z.object({
   codigo: z.string(),
   descripcion: z.string(),
   unidad: z.enum(UNIDADES),
-  /** Lo que pide el pedido, lo que ya salió y lo que falta (sigue reservado). */
+  /**
+   * Lo que pide el pedido, lo que ya está en otros despachos (preparados o despachados) y lo
+   * que falta preparar. Todo lo que no salió sigue reservado.
+   */
   pedido: z.string(),
   despachado: z.string(),
   pendiente: z.string(),
@@ -124,6 +154,10 @@ export type ProductoParaDespacho = z.infer<typeof productoParaDespachoSchema>;
 
 export const preparacionDespachoSchema = z.object({
   pedido: z.object({ id: z.uuid(), numero: z.string() }),
+  /** Al corregir: el despacho preparado; la propuesta son sus líneas. Null al preparar uno nuevo. */
+  despacho: z
+    .object({ id: z.uuid(), numero: z.string(), actualizadoEn: z.iso.datetime() })
+    .nullable(),
   almacen: personaSchema,
   cliente: z.string(),
   productos: z.array(productoParaDespachoSchema),
@@ -144,12 +178,16 @@ export type LineaDespacho = z.infer<typeof lineaDespachoRespuestaSchema>;
 export const despachoSchema = z.object({
   id: z.uuid(),
   numero: z.string(),
+  estado: z.enum(ESTADOS_DESPACHO),
   pedido: z.object({ id: z.uuid(), numero: z.string() }),
   almacen: personaSchema,
   cliente: z.string(),
   nota: z.string().nullable(),
   creadoPor: personaSchema,
   creadoEn: z.iso.datetime(),
+  actualizadoEn: z.iso.datetime(),
+  salida: z.object({ por: personaSchema, en: z.iso.datetime() }).nullable(),
+  anulacion: z.object({ por: personaSchema, en: z.iso.datetime(), motivo: z.string() }).nullable(),
   lineas: z.array(lineaDespachoRespuestaSchema),
 });
 export type Despacho = z.infer<typeof despachoSchema>;
@@ -158,6 +196,7 @@ export type Despacho = z.infer<typeof despachoSchema>;
 export const despachoResumenSchema = despachoSchema.pick({
   id: true,
   numero: true,
+  estado: true,
   creadoPor: true,
   creadoEn: true,
 });

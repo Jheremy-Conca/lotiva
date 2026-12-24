@@ -8,21 +8,11 @@ import {
   type PreparacionDespacho,
   type ProductoParaDespacho,
 } from '@lotiva/shared';
-import { Truck } from 'lucide-react';
+import { PackageOpen } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import { toast } from 'sonner';
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -36,7 +26,7 @@ import {
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { registrarDespacho } from '../../../../acciones';
+import { corregirDespacho, prepararDespacho } from '../../../../acciones';
 import { Aviso, Seccion } from '../../../../componentes/ui';
 
 const fecha = (dia: string | null) =>
@@ -66,10 +56,20 @@ function totalDe(producto: ProductoParaDespacho, cantidades: Cantidades): string
   return total;
 }
 
-export function FormularioDespacho({ preparacion }: { preparacion: PreparacionDespacho }) {
+/**
+ * Paso 1 del despacho: elegir lotes y cantidades. Al guardar queda "preparado": no sale del
+ * stock todavía y se puede corregir o anular. Con `preparacion.despacho`, corrige ese despacho.
+ */
+export function FormularioDespacho({
+  preparacion,
+  notaInicial = '',
+}: {
+  preparacion: PreparacionDespacho;
+  notaInicial?: string;
+}) {
   const router = useRouter();
   const [cantidades, setCantidades] = useState<Cantidades>(() => inicial(preparacion.productos));
-  const [nota, setNota] = useState('');
+  const [nota, setNota] = useState(notaInicial);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
   // Repetir el envío (doble clic, reintento) no duplica el despacho.
@@ -96,19 +96,16 @@ export function FormularioDespacho({ preparacion }: { preparacion: PreparacionDe
       .filter((l) => l.cantidad !== '' && /[1-9]/.test(l.cantidad)),
   );
   const invalido = resumen.some((r) => r.total === null || r.excede) || lineas.length === 0;
-  const parcial = resumen.some(
-    (r) => r.total !== null && compararCantidades(r.total, r.producto.pendiente) < 0,
-  );
-
   const registrar = () => {
     setError(null);
     iniciar(async () => {
-      const respuesta = await registrarDespacho({
-        pedidoId: preparacion.pedido.id,
-        idSolicitud,
-        nota,
-        lineas,
-      });
+      const respuesta = preparacion.despacho
+        ? await corregirDespacho(preparacion.despacho.id, {
+            actualizadoEn: preparacion.despacho.actualizadoEn,
+            nota,
+            lineas,
+          })
+        : await prepararDespacho({ pedidoId: preparacion.pedido.id, idSolicitud, nota, lineas });
       if (respuesta.tipo === 'exito' && respuesta.despachoId) {
         toast.success(respuesta.mensaje);
         router.push(`/despachos/${respuesta.despachoId}`);
@@ -214,34 +211,20 @@ export function FormularioDespacho({ preparacion }: { preparacion: PreparacionDe
       </div>
       {error && <Aviso tipo="error">{error}</Aviso>}
       <div className="flex flex-wrap gap-2">
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button disabled={ocupado || invalido}>
-              <Truck />
-              Registrar despacho
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>
-                ¿Registrar el despacho de {preparacion.pedido.numero}?
-              </AlertDialogTitle>
-              <AlertDialogDescription>
-                El stock sale de {preparacion.almacen.nombre} y queda en el kardex. No se puede
-                deshacer.
-                {parcial ? ' Es un despacho parcial: lo que falta sigue reservado.' : ''}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancelar</AlertDialogCancel>
-              <Button disabled={ocupado} onClick={registrar}>
-                Sí, despachar
-              </Button>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <Button disabled={ocupado || invalido} onClick={registrar}>
+          <PackageOpen />
+          {preparacion.despacho ? 'Guardar corrección' : 'Guardar preparación'}
+        </Button>
         <Button variant="ghost" asChild>
-          <Link href={`/pedidos/${preparacion.pedido.id}`}>Cancelar</Link>
+          <Link
+            href={
+              preparacion.despacho
+                ? `/despachos/${preparacion.despacho.id}`
+                : `/pedidos/${preparacion.pedido.id}`
+            }
+          >
+            Cancelar
+          </Link>
         </Button>
       </div>
     </div>

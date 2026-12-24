@@ -10,6 +10,8 @@ import {
   fraccionamientoSchema,
   anulacionPedidoSchema,
   datosDespachoSchema,
+  anulacionDespachoSchema,
+  correccionDespachoSchema,
   despachoSchema,
   opcionesInventarioSchema,
   datosEmpresaSchema,
@@ -995,27 +997,72 @@ export async function anularPedido(pedidoId: string, datos: unknown): Promise<Es
   return cambiarEstadoPedido(pedidoId, 'anular', validacion.data, 'Pedido anulado: {numero}');
 }
 
-// Despachos (paso 5b) --------------------------------------------------------------
+// Despachos (paso 5b): preparar, corregir, anular y despachar ---------------------------
 
 export interface EstadoDespacho extends EstadoAccion {
   despachoId?: string;
 }
 
-/** Registra la salida de lo reservado por el pedido, por lotes. Puede ser parcial. */
-export async function registrarDespacho(datos: unknown): Promise<EstadoDespacho> {
-  const validacion = datosDespachoSchema.safeParse(datos);
-  if (!validacion.success) return errorDeValidacion(validacion.error);
-  const respuesta = await llamarApi('/despachos', { metodo: 'POST', cuerpo: validacion.data });
+const ID_DESPACHO = /^[0-9a-f-]{36}$/i;
+
+function resultadoDespacho(
+  respuesta: RespuestaApi,
+  esperado: number,
+  exito: string,
+): EstadoDespacho {
   if (respuesta.estado === 401) redirect('/iniciar-sesion');
-  if (respuesta.estado !== 201) return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  if (respuesta.estado !== esperado) {
+    return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  }
   const despacho = despachoSchema.parse(respuesta.cuerpo);
   revalidatePath('/pedidos', 'layout');
+  revalidatePath('/despachos', 'layout');
   revalidatePath('/inventario', 'layout');
   return {
     tipo: 'exito',
-    mensaje: `Despacho registrado: ${despacho.numero}`,
+    mensaje: exito.replace('{numero}', despacho.numero),
     despachoId: despacho.id,
   };
+}
+
+/** Paso 1: guarda lotes y cantidades. No sale del stock; sigue reservado. */
+export async function prepararDespacho(datos: unknown): Promise<EstadoDespacho> {
+  const validacion = datosDespachoSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi('/despachos', { metodo: 'POST', cuerpo: validacion.data });
+  return resultadoDespacho(respuesta, 201, 'Despacho preparado: {numero}');
+}
+
+export async function corregirDespacho(
+  despachoId: string,
+  datos: unknown,
+): Promise<EstadoDespacho> {
+  if (!ID_DESPACHO.test(despachoId)) return { tipo: 'error', mensaje: 'Despacho no válido' };
+  const validacion = correccionDespachoSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/despachos/${despachoId}`, {
+    metodo: 'PUT',
+    cuerpo: validacion.data,
+  });
+  return resultadoDespacho(respuesta, 200, 'Despacho corregido: {numero}');
+}
+
+export async function anularDespacho(despachoId: string, datos: unknown): Promise<EstadoDespacho> {
+  if (!ID_DESPACHO.test(despachoId)) return { tipo: 'error', mensaje: 'Despacho no válido' };
+  const validacion = anulacionDespachoSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/despachos/${despachoId}/anular`, {
+    metodo: 'POST',
+    cuerpo: validacion.data,
+  });
+  return resultadoDespacho(respuesta, 200, 'Despacho anulado: {numero}');
+}
+
+/** Paso 2: sale del stock y queda en el kardex. */
+export async function despacharDespacho(despachoId: string): Promise<EstadoDespacho> {
+  if (!ID_DESPACHO.test(despachoId)) return { tipo: 'error', mensaje: 'Despacho no válido' };
+  const respuesta = await llamarApi(`/despachos/${despachoId}/despachar`, { metodo: 'POST' });
+  return resultadoDespacho(respuesta, 200, 'Despachado: {numero}. Salió del almacén.');
 }
 
 /** Opción de la empresa: todo ingreso de stock pide vencimiento. */

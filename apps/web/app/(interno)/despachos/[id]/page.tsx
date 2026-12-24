@@ -14,6 +14,8 @@ import { llamarApi, mensajeDeError } from '@/lib/api';
 import { sesionDePagina } from '@/lib/sesion';
 import { Encabezado, Seccion, SinPermiso } from '../../../componentes/marco';
 import { Aviso } from '../../../componentes/ui';
+import { EstadoDespachoInsignia } from '../estado-despacho';
+import { AccionesDespacho } from './acciones-despacho';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const formatoMomento = new Intl.DateTimeFormat('es-PE', {
@@ -45,7 +47,31 @@ export default async function FichaDespacho({ params }: { params: Promise<{ id: 
   const despacho = despachoSchema.parse(respuesta.cuerpo);
   return (
     <>
-      <Encabezado titulo={`Despacho ${despacho.numero}`} descripcion={despacho.cliente} />
+      <Encabezado titulo={`Despacho ${despacho.numero}`} descripcion={despacho.cliente}>
+        <EstadoDespachoInsignia estado={despacho.estado} />
+      </Encabezado>
+      {despacho.estado === 'preparado' && sesion.permisos.includes('pedidos.despachar') && (
+        <AccionesDespacho despacho={despacho} />
+      )}
+      {despacho.estado === 'preparado' && (
+        <Aviso tipo="exito">
+          Preparado: los lotes están elegidos, pero todavía no salió nada del stock. Lo del pedido
+          sigue reservado.
+        </Aviso>
+      )}
+      {despacho.salida && (
+        <Aviso tipo="exito">
+          Salió del almacén: despachado por {despacho.salida.por.nombre} el{' '}
+          {formatoMomento.format(new Date(despacho.salida.en))}.
+        </Aviso>
+      )}
+      {despacho.anulacion && (
+        <Aviso tipo="error">
+          Anulado por {despacho.anulacion.por.nombre} el{' '}
+          {formatoMomento.format(new Date(despacho.anulacion.en))} · Motivo:{' '}
+          {despacho.anulacion.motivo}
+        </Aviso>
+      )}
       <Seccion titulo="Datos del despacho">
         <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
           <div>
@@ -64,7 +90,7 @@ export default async function FichaDespacho({ params }: { params: Promise<{ id: 
             <dd className="font-medium">{despacho.almacen.nombre}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Registrado</dt>
+            <dt className="text-muted-foreground">Preparado</dt>
             <dd className="font-medium">
               {formatoMomento.format(new Date(despacho.creadoEn))} por {despacho.creadoPor.nombre}
             </dd>
@@ -77,7 +103,7 @@ export default async function FichaDespacho({ params }: { params: Promise<{ id: 
           )}
         </dl>
       </Seccion>
-      <Seccion titulo="Lo que salió">
+      <Seccion titulo={despacho.estado === 'despachado' ? 'Lo que salió' : 'Lo preparado'}>
         <Table>
           <TableHeader>
             <TableRow>

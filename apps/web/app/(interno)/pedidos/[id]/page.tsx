@@ -24,6 +24,7 @@ import { sesionDePagina } from '@/lib/sesion';
 import { Encabezado, Seccion, SinPermiso } from '../../../componentes/marco';
 import { Aviso } from '../../../componentes/ui';
 import { AccionesPedido } from '../acciones-pedido';
+import { EstadoDespachoInsignia } from '../../despachos/estado-despacho';
 import { EstadoPedidoInsignia } from '../estado-pedido';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -59,7 +60,7 @@ export default async function FichaPedido({ params }: { params: Promise<{ id: st
   const puedeAprobar =
     sesion.permisos.includes('pedidos.aprobar') &&
     (pedido.estado === 'por_aprobar' ||
-      (pedido.estado === 'aprobado' && pedido.despachos.length === 0));
+      (pedido.estado === 'aprobado' && pedido.despachos.every((d) => d.estado === 'anulado')));
   const puedeDespachar =
     sesion.permisos.includes('pedidos.despachar') && pedido.estado === 'aprobado';
 
@@ -74,7 +75,7 @@ export default async function FichaPedido({ params }: { params: Promise<{ id: st
             <Button asChild>
               <Link href={`/pedidos/${pedido.id}/despachar`}>
                 <Truck />
-                Despachar
+                Preparar despacho
               </Link>
             </Button>
           )}
@@ -92,7 +93,7 @@ export default async function FichaPedido({ params }: { params: Promise<{ id: st
       {pedido.aprobacion && pedido.estado === 'aprobado' && (
         <Aviso tipo="exito">
           Aprobado por {pedido.aprobacion.por.nombre} el {cuando(pedido.aprobacion.en)} ·{' '}
-          {pedido.despachos.length > 0
+          {pedido.despachos.some((d) => d.estado === 'despachado')
             ? `Despacho parcial: lo que falta sigue reservado en ${pedido.almacen.nombre}.`
             : `Su stock está reservado en ${pedido.almacen.nombre}.`}
         </Aviso>
@@ -144,7 +145,8 @@ export default async function FichaPedido({ params }: { params: Promise<{ id: st
                 >
                   {d.numero}
                 </Link>{' '}
-                · {cuando(d.creadoEn)} por {d.creadoPor.nombre}
+                <EstadoDespachoInsignia estado={d.estado} /> · {cuando(d.creadoEn)} por{' '}
+                {d.creadoPor.nombre}
               </li>
             ))}
           </ul>
@@ -189,7 +191,7 @@ function Lineas({ pedido, faltan }: { pedido: Pedido; faltan: Set<string> }) {
   const monto = (valor: string) => formatearMonto(valor, pedido.moneda);
   const conDisponible = pedido.estado === 'por_aprobar';
   const conDespacho = pedido.estado === 'aprobado' || pedido.estado === 'despachado';
-  const columnas = 4 + (conDisponible ? 1 : 0) + (conDespacho ? 2 : 0);
+  const columnas = 4 + (conDisponible ? 1 : 0) + (conDespacho ? 3 : 0);
   return (
     <Seccion titulo="Productos">
       <Table>
@@ -199,6 +201,7 @@ function Lineas({ pedido, faltan }: { pedido: Pedido; faltan: Set<string> }) {
             <TableHead>Descripción</TableHead>
             <TableHead className="text-right">Cantidad</TableHead>
             {conDisponible && <TableHead className="text-right">Disponible</TableHead>}
+            {conDespacho && <TableHead className="text-right">Preparado</TableHead>}
             {conDespacho && <TableHead className="text-right">Despachado</TableHead>}
             {conDespacho && <TableHead className="text-right">Falta</TableHead>}
             <TableHead className="text-right">Valor unitario</TableHead>
@@ -219,6 +222,11 @@ function Lineas({ pedido, faltan }: { pedido: Pedido; faltan: Set<string> }) {
                 >
                   {formatearCantidad(l.disponible ?? '0')} {l.unidad}
                   {faltan.has(l.productoId) ? ' · no alcanza' : ''}
+                </TableCell>
+              )}
+              {conDespacho && (
+                <TableCell className="text-right tabular-nums">
+                  {formatearCantidad(l.preparado)} {l.unidad}
                 </TableCell>
               )}
               {conDespacho && (

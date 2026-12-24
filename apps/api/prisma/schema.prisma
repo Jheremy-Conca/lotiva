@@ -97,6 +97,8 @@ model Usuario {
   pedidosAprobados        Pedido[]          @relation("PedidoAprobador")
   pedidosAnulados         Pedido[]          @relation("PedidoAnulador")
   despachos               Despacho[]        @relation("DespachoCreador")
+  despachosHechos         Despacho[]        @relation("DespachoDespachador")
+  despachosAnulados       Despacho[]        @relation("DespachoAnulador")
 
   @@map("usuarios")
   @@schema("lotiva")
@@ -1026,25 +1028,36 @@ model PedidoLinea {
   @@schema("lotiva")
 }
 
-/// Despacho de un pedido aprobado (paso 5b): sale del almacén del pedido lo reservado, por
-/// lotes. Un pedido puede tener varios despachos (parciales). No se edita ni se borra.
+/// Despacho de un pedido aprobado (paso 5b), en dos pasos. "preparado": el almacén eligió
+/// lotes y cantidades; sigue reservado y no sale del stock; se corrige o se anula.
+/// "despachado": salió del stock y está en el kardex. Un pedido puede tener varios. No se borra.
 model Despacho {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  empresaId   String   @map("empresa_id") @db.Uuid
-  correlativo Int
-  pedidoId    String   @map("pedido_id") @db.Uuid
-  almacenId   String   @map("almacen_id") @db.Uuid
-  nota        String?
-  idSolicitud String   @map("id_solicitud") @db.Uuid
-  creadoPorId String   @map("creado_por_id") @db.Uuid
-  creadoEn    DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId       String    @map("empresa_id") @db.Uuid
+  correlativo     Int
+  /// Ver ESTADOS_DESPACHO en packages/shared.
+  estado          String    @default("preparado")
+  pedidoId        String    @map("pedido_id") @db.Uuid
+  almacenId       String    @map("almacen_id") @db.Uuid
+  nota            String?
+  idSolicitud     String    @map("id_solicitud") @db.Uuid
+  creadoPorId     String    @map("creado_por_id") @db.Uuid
+  creadoEn        DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  despachadoPorId String?   @map("despachado_por_id") @db.Uuid
+  despachadoEn    DateTime? @map("despachado_en") @db.Timestamptz(3)
+  anuladoPorId    String?   @map("anulado_por_id") @db.Uuid
+  anuladoEn       DateTime? @map("anulado_en") @db.Timestamptz(3)
+  motivoAnulacion String?   @map("motivo_anulacion")
+  actualizadoEn   DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  empresa     Empresa         @relation(fields: [empresaId], references: [id])
-  pedido      Pedido          @relation(fields: [empresaId, pedidoId], references: [empresaId, id])
-  almacen     Almacen         @relation(fields: [empresaId, almacenId], references: [empresaId, id])
-  creadoPor   Usuario         @relation("DespachoCreador", fields: [creadoPorId], references: [id], onDelete: Restrict)
-  lineas      DespachoLinea[]
-  movimientos Movimiento[]
+  empresa       Empresa         @relation(fields: [empresaId], references: [id])
+  pedido        Pedido          @relation(fields: [empresaId, pedidoId], references: [empresaId, id])
+  almacen       Almacen         @relation(fields: [empresaId, almacenId], references: [empresaId, id])
+  creadoPor     Usuario         @relation("DespachoCreador", fields: [creadoPorId], references: [id], onDelete: Restrict)
+  despachadoPor Usuario?        @relation("DespachoDespachador", fields: [despachadoPorId], references: [id], onDelete: Restrict)
+  anuladoPor    Usuario?        @relation("DespachoAnulador", fields: [anuladoPorId], references: [id], onDelete: Restrict)
+  lineas        DespachoLinea[]
+  movimientos   Movimiento[]
 
   @@unique([empresaId, correlativo])
   @@unique([empresaId, idSolicitud])

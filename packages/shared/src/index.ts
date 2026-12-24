@@ -459,7 +459,11 @@ export {
   type RespuestaPedidos,
 } from './pedidos.js';
 export {
+  ESTADOS_DESPACHO,
+  ETIQUETAS_ESTADOS_DESPACHO,
   MAXIMO_LINEAS_DESPACHO,
+  anulacionDespachoSchema,
+  correccionDespachoSchema,
   NUMERO_DESPACHO_MAXIMO,
   datosDespachoSchema,
   despachoResumenSchema,
@@ -469,7 +473,9 @@ export {
   ordenarPorVencimiento,
   preparacionDespachoSchema,
   proponerPorVencimiento,
+  type CorreccionDespacho,
   type DatosDespacho,
+  type EstadoDespacho,
   type Despacho,
   type DespachoResumen,
   type LineaDespacho,

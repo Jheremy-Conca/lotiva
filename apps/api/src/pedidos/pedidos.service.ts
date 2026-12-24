@@ -21,6 +21,7 @@ import {
   restarCantidades,
   sumarPorProducto,
   type DatosPedido,
+  type EstadoDespacho,
   type EstadoPedido,
   type FiltroPedidos,
   type Moneda,
@@ -92,6 +93,7 @@ const CAMPOS = {
     select: {
       id: true,
       correlativo: true,
+      estado: true,
       creadoPor: PERSONA,
       creadoEn: true,
       lineas: { select: { productoId: true, cantidad: true } },
@@ -103,17 +105,27 @@ const CAMPOS = {
 type Fila = Prisma.PedidoGetPayload<{ select: typeof CAMPOS }>;
 
 function aPedido(fila: Fila, disponibles?: Map<string, string>): Pedido {
-  // Lo despachado de cada producto se reparte entre sus líneas, en orden.
-  const porRepartir = sumarPorProducto(
-    fila.despachos.flatMap((d) =>
-      d.lineas.map((l) => ({ productoId: l.productoId, cantidad: texto(l.cantidad) })),
-    ),
-  );
-  const repartir = (productoId: string, cantidad: string) => {
-    const queda = porRepartir.get(productoId) ?? '0';
+  // Lo despachado y lo preparado de cada producto se reparten entre sus líneas, en orden.
+  const porEstado = (estado: 'despachado' | 'preparado') =>
+    sumarPorProducto(
+      fila.despachos
+        .filter((d) => d.estado === estado)
+        .flatMap((d) =>
+          d.lineas.map((l) => ({ productoId: l.productoId, cantidad: texto(l.cantidad) })),
+        ),
+    );
+  const salido = porEstado('despachado');
+  const preparadoTotal = porEstado('preparado');
+  const tomar = (bolsa: Map<string, string>, productoId: string, cantidad: string) => {
+    const queda = bolsa.get(productoId) ?? '0';
     const toca = compararCantidades(queda, cantidad) < 0 ? queda : cantidad;
-    porRepartir.set(productoId, restarCantidades(queda, toca));
-    return { despachado: toca, pendiente: restarCantidades(cantidad, toca) };
+    bolsa.set(productoId, restarCantidades(queda, toca));
+    return toca;
+  };
+  const repartir = (productoId: string, cantidad: string) => {
+    const despachado = tomar(salido, productoId, cantidad);
+    const pendiente = restarCantidades(cantidad, despachado);
+    return { despachado, pendiente, preparado: tomar(preparadoTotal, productoId, pendiente) };
   };
   return {
     id: fila.id,
@@ -163,6 +175,7 @@ function aPedido(fila: Fila, disponibles?: Map<string, string>): Pedido {
     despachos: fila.despachos.map((d) => ({
       id: d.id,
       numero: numeroDespacho(d.correlativo),
+      estado: d.estado as EstadoDespacho,
       creadoPor: d.creadoPor,
       creadoEn: d.creadoEn.toISOString(),
     })),
@@ -498,9 +511,16 @@ export class PedidosService {
     if (accion === 'aprobar' && fila.estado === 'aprobado') {
       throw new ConflictException(`El pedido ${numero} ya está aprobado`);
     }
-    // Lo que salió ya no está en el almacén: se devolverá con la nota de crédito (5f).
-    if (accion === 'anular' && fila.despachos.length > 0) {
-      throw new ConflictException(`El pedido ${numero} ya tiene despachos: no se puede anular`);
+    // Lo preparado se anula primero; lo que salió se devolverá con la nota de crédito (5f).
+    if (accion === 'anular' && fila.despachos.some((d) => d.estado === 'despachado')) {
+      throw new ConflictException(
+        `El pedido ${numero} ya tiene despachos que salieron: no se puede anular`,
+      );
+    }
+    if (accion === 'anular' && fila.despachos.some((d) => d.estado === 'preparado')) {
+      throw new ConflictException(
+        `El pedido ${numero} tiene despachos preparados: anúlalos antes de anular el pedido`,
+      );
     }
   }
 

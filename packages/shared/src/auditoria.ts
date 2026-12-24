@@ -36,6 +36,9 @@ export const TIPOS_AUDITORIA = [
   'aprobar_pedido',
   'anular_pedido',
   'registrar_despacho',
+  'preparar_despacho',
+  'corregir_despacho',
+  'anular_despacho',
   'configurar_inventario',
 ] as const;
 export type TipoAuditoria = (typeof TIPOS_AUDITORIA)[number];
@@ -72,7 +75,10 @@ export const ETIQUETAS_TIPOS_AUDITORIA: Readonly<Record<TipoAuditoria, string>> 
   crear_pedido: 'Pedido creado',
   aprobar_pedido: 'Pedido aprobado',
   anular_pedido: 'Pedido anulado',
-  registrar_despacho: 'Despacho de pedido',
+  registrar_despacho: 'Despacho de pedido (sale del stock)',
+  preparar_despacho: 'Despacho preparado',
+  corregir_despacho: 'Despacho corregido',
+  anular_despacho: 'Despacho anulado',
   configurar_inventario: 'Opciones de inventario',
 };
 

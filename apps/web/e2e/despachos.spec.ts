@@ -14,7 +14,8 @@ import {
 } from './ayudas';
 
 // Van en Demo Sur. Ejemplo 4 en gramos: L1 (10 g, vence 31/03/2099) ingresó antes que L2
-// (15 g, vence 31/01/2099); L0 (5 g) ya venció. Un pedido de 20 g se despacha en dos partes.
+// (15 g, vence 31/01/2099); L0 (5 g) ya venció. Un pedido de 20 g se despacha en dos partes,
+// cada una en dos pasos: preparar (se puede corregir o anular) y despachar (sale del stock).
 const producto = `Pigmento DS ${unico()}`;
 
 async function ingreso(page: Page, lote: string, cantidad: string, vence: string) {
@@ -63,17 +64,24 @@ async function pedidoAprobado(page: Page): Promise<string> {
   return new URL(page.url()).pathname;
 }
 
-async function confirmarDespacho(page: Page) {
-  await page.getByRole('button', { name: 'Registrar despacho' }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Sí, despachar' }).click();
-  await expect(avisoBreve(page, /^Despacho registrado: DE-\d{8}$/)).toBeVisible();
+async function guardarPreparacion(page: Page, boton = 'Guardar preparación') {
+  await page.getByRole('button', { name: boton }).click();
+  await expect(avisoBreve(page, /^Despacho (preparado|corregido): DE-\d{8}$/)).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: /^Despacho DE-\d{8}$/ })).toBeVisible();
+  await expect(page.getByText(/^Preparado: los lotes están elegidos/)).toBeVisible();
 }
 
-test('despacha por lotes, primero el que vence antes, en dos partes (ejemplo 4)', async ({
+async function despachar(page: Page) {
+  await page.getByRole('button', { name: 'Despachar (sale del stock)' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sí, despachar' }).click();
+  await expect(avisoBreve(page, /^Despachado: DE-\d{8}\. Salió del almacén\.$/)).toBeVisible();
+  await expect(page.getByText(/^Salió del almacén: despachado por/)).toBeVisible();
+}
+
+test('prepara, corrige y despacha por lotes, primero el que vence antes (ejemplo 4)', async ({
   page,
 }) => {
-  // Recorre producto, tres ingresos, cliente, proforma, pedido y dos despachos.
+  // Recorre producto, tres ingresos, cliente, proforma, pedido y tres despachos.
   test.slow();
   await entrar(page, ADMIN_SUR);
   await usarEmpresa(page, 'Demo Sur');
@@ -83,41 +91,64 @@ test('despacha por lotes, primero el que vence antes, en dos partes (ejemplo 4)'
   await ingreso(page, 'L2', '15', '2099-01-31');
   const rutaPedido = await pedidoAprobado(page);
 
-  // Propone L2 15 y L1 5; el vencido se ve, pero no sale.
-  await page.getByRole('link', { name: 'Despachar' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /^Despachar PE-\d{8}$/ })).toBeVisible();
+  // Preparar: propone L2 15 y L1 5; el vencido se ve, pero no se puede elegir.
+  await page.getByRole('link', { name: 'Preparar despacho' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: /^Preparar despacho de PE-\d{8}$/ }),
+  ).toBeVisible();
   await expect(page.getByLabel('Sale del lote L2 (g)')).toHaveValue('15');
   await expect(page.getByLabel('Sale del lote L1 (g)')).toHaveValue('5');
   const vencido = page.getByRole('row', { name: /L0/ });
   await expect(vencido).toContainText('Vencido');
   await expect(vencido).toContainText('Solo por ajuste');
   await expect(page.getByLabel('Sale del lote L0 (g)')).toHaveCount(0);
+  await guardarPreparacion(page);
 
-  // Primer despacho, parcial: 12 g de L2.
+  // Preparado no sale del stock: el pedido sigue con todo pendiente.
+  await abrir(page, rutaPedido);
+  const linea = page.getByRole('row', { name: new RegExp(producto) });
+  await expect(linea).toContainText('20 g');
+  await page.getByRole('link', { name: /^DE-\d{8}$/ }).click();
+
+  // Corregir: solo 12 g de L2 (despacho parcial).
+  await page.getByRole('link', { name: 'Corregir' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /^Corregir DE-\d{8}$/ })).toBeVisible();
+  await expect(page.getByLabel('Sale del lote L2 (g)')).toHaveValue('15');
   await page.getByLabel('Sale del lote L2 (g)').fill('12');
   await page.getByLabel('Sale del lote L1 (g)').fill('');
   await expect(page.getByText('Sale 12 de 20 g')).toBeVisible();
-  await confirmarDespacho(page);
+  await guardarPreparacion(page, 'Guardar corrección');
   await expect(page.getByRole('row', { name: /L2/ })).toContainText('12 g');
+  await despachar(page);
 
   // El pedido sigue aprobado: salió 12 y faltan 8, que siguen reservados.
   await abrir(page, rutaPedido);
   await expect(page.getByText(/Despacho parcial: lo que falta sigue reservado/)).toBeVisible();
-  const linea = page.getByRole('row', { name: new RegExp(producto) });
   await expect(linea).toContainText('12 g');
   await expect(linea).toContainText('8 g');
 
-  // Segundo despacho con lo propuesto: L2 3 y L1 5. El pedido queda despachado.
-  await page.getByRole('link', { name: 'Despachar' }).click();
+  // Un preparado se anula con motivo.
+  await page.getByRole('link', { name: 'Preparar despacho' }).click();
+  await guardarPreparacion(page);
+  await page.getByRole('button', { name: 'Anular' }).click();
+  await page.getByRole('alertdialog').getByLabel('Motivo').fill('Se armó con el lote equivocado');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sí, anular' }).click();
+  await expect(avisoBreve(page, /^Despacho anulado: DE-\d{8}$/)).toBeVisible();
+  await expect(page.getByText(/Motivo: Se armó con el lote equivocado$/)).toBeVisible();
+
+  // El último: propone L2 3 y L1 5, se despacha y el pedido queda despachado.
+  await abrir(page, rutaPedido);
+  await page.getByRole('link', { name: 'Preparar despacho' }).click();
   await expect(page.getByLabel('Sale del lote L2 (g)')).toHaveValue('3');
   await expect(page.getByLabel('Sale del lote L1 (g)')).toHaveValue('5');
-  await confirmarDespacho(page);
+  await guardarPreparacion(page);
+  await despachar(page);
   await abrir(page, rutaPedido);
   await expect(page.getByText(/^Despachado completo desde Almacén principal/)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Despachar' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: /^DE-\d{8}$/ })).toHaveCount(2);
+  await expect(page.getByRole('link', { name: 'Preparar despacho' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /^DE-\d{8}$/ })).toHaveCount(3);
 
-  // Cada salida está en el kardex, con su despacho.
+  // Cada salida está en el kardex, con su despacho; el anulado no.
   await menu(page).getByRole('link', { name: 'Stock', exact: true }).click();
   await page.waitForLoadState('networkidle');
   await page.getByRole('textbox', { name: 'Buscar' }).fill(producto);
@@ -139,7 +170,7 @@ test('un vendedor ve el pedido, pero no lo despacha', async ({ page }) => {
     .first()
     .click();
   await expect(page.getByRole('heading', { level: 1, name: /^Pedido PE-\d{8}$/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Despachar' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Preparar despacho' })).toHaveCount(0);
   const ruta = `${new URL(page.url()).pathname}/despachar`;
   await abrir(page, ruta);
   await expect(page.getByText(/permiso/i).first()).toBeVisible();

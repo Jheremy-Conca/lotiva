@@ -52,10 +52,14 @@ export async function disponibilidad(
       where: { productoId: { in: ids }, pedido: pedidosQueReservan },
       _sum: { cantidad: true },
     }),
-    // Lo que ya salió por despacho de esos pedidos deja de estar reservado (paso 5b).
+    // Lo que ya salió por despacho de esos pedidos deja de estar reservado (paso 5b). Lo
+    // preparado sigue reservado: todavía está en el almacén.
     tx.despachoLinea.groupBy({
       by: ['productoId'],
-      where: { productoId: { in: ids }, despacho: { pedido: pedidosQueReservan } },
+      where: {
+        productoId: { in: ids },
+        despacho: { estado: 'despachado', pedido: pedidosQueReservan },
+      },
       _sum: { cantidad: true },
     }),
   ]);

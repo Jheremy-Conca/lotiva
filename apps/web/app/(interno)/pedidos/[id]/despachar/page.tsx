@@ -24,7 +24,7 @@ export default async function DespacharPedido({ params }: { params: Promise<{ id
   if (respuesta.estado !== 200) {
     return (
       <>
-        <Encabezado titulo="Despachar pedido" />
+        <Encabezado titulo="Preparar despacho" />
         <Aviso tipo="error">{mensajeDeError(respuesta.cuerpo)}</Aviso>
         <div>
           <Button variant="ghost" asChild>
@@ -38,8 +38,8 @@ export default async function DespacharPedido({ params }: { params: Promise<{ id
   return (
     <>
       <Encabezado
-        titulo={`Despachar ${preparacion.pedido.numero}`}
-        descripcion={`${preparacion.cliente} · sale de ${preparacion.almacen.nombre}. Se propone primero el lote que vence antes; puedes cambiarlo.`}
+        titulo={`Preparar despacho de ${preparacion.pedido.numero}`}
+        descripcion={`${preparacion.cliente} · ${preparacion.almacen.nombre}. Se propone primero el lote que vence antes; puedes cambiarlo. Al guardar no sale del stock: queda preparado y sigue reservado.`}
       />
       <FormularioDespacho preparacion={preparacion} />
     </>
