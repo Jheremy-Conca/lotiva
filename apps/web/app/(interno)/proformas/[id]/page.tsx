@@ -3,6 +3,7 @@ import {
   ETIQUETAS_MONEDAS,
   formatearCantidad,
   formatearMonto,
+  mensajeProforma,
   normalizarCantidad,
   proformaSchema,
   type Proforma,
@@ -29,6 +30,7 @@ import { almacenesParaFiltro } from '../../inventario/datos';
 import { AccionesProforma } from '../acciones-proforma';
 import { CrearPedido } from '../crear-pedido';
 import { EstadoProformaInsignia } from '../estado-proforma';
+import { CopiarMensaje, DuplicarProforma } from '../herramientas-venta';
 import {
   puedeAnularProforma,
   puedeEditarProforma,
@@ -68,11 +70,15 @@ export default async function FichaProforma({ params }: { params: Promise<{ id: 
     (proforma.estado === 'emitida' || proforma.estado === 'enviada') &&
     (proforma.vendedor.id === sesion.usuario.id || sesion.permisos.includes('proformas.editar'));
   const almacenes = puedeCrearPedido ? await almacenesParaFiltro() : null;
+  const empresa = sesion.empresaActiva.nombreComercial ?? sesion.empresaActiva.razonSocial;
+  const mensaje = ESTADOS_CON_PRECIO_DE_REFERENCIA.includes(proforma.estado)
+    ? mensajeProforma(proforma, sesion.usuario.nombre, empresa)
+    : null;
 
   return (
     <>
       <Encabezado titulo={`Proforma ${proforma.numero}`} descripcion={proforma.cliente.nombre}>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <EstadoProformaInsignia estado={proforma.estado} />
           <Button variant="outline" asChild>
             {/* Se abre en otra pestaña; desde ahí se descarga o se imprime. */}
@@ -93,6 +99,10 @@ export default async function FichaProforma({ params }: { params: Promise<{ id: 
           )}
           {puedeCrearPedido && almacenes && (
             <CrearPedido proforma={proforma} almacenes={almacenes} />
+          )}
+          {mensaje && <CopiarMensaje texto={mensaje} />}
+          {sesion.permisos.includes('proformas.crear') && (
+            <DuplicarProforma proformaId={proforma.id} />
           )}
           {puedeEditarProforma(sesion, proforma) && (
             <Button variant="outline" asChild>

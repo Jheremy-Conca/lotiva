@@ -11,6 +11,7 @@ import {
   sumarCantidades,
   type FiltroLotes,
   type FiltroStock,
+  type RespuestaDisponible,
   type RespuestaLotes,
   type RespuestaStock,
   type Unidad,
@@ -18,6 +19,7 @@ import {
 import { contextoEmpresa, type SesionValidada } from '../auth/sesion.js';
 import { BaseDatosService } from '../base-datos/base-datos.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { disponibilidad } from './reservas.js';
 
 /** Decimal de la base a texto, sin ceros de sobra. */
 const texto = (valor: Prisma.Decimal) => normalizarCantidad(valor.toFixed());
@@ -112,6 +114,31 @@ export class ExistenciasService {
         pagina: filtro.pagina,
         porPagina: STOCK_POR_PAGINA,
       };
+    });
+  }
+
+  /**
+   * Lo que se puede vender de cada producto: stock no vencido menos lo reservado por pedidos
+   * aprobados, sumado en los almacenes activos. Es informativo: la proforma no reserva.
+   */
+  async disponible(
+    sesion: SesionValidada,
+    productoIds: readonly string[],
+  ): Promise<RespuestaDisponible> {
+    const contexto = contextoEmpresa(sesion);
+    return this.bd.enEmpresa(contexto, async (tx) => {
+      const almacenes = await tx.almacen.findMany({
+        where: { empresaId: contexto.empresaId, activo: true },
+        select: { id: true },
+      });
+      const total = new Map<string, string>(productoIds.map((id) => [id, '0']));
+      for (const almacen of almacenes) {
+        const porProducto = await disponibilidad(tx, almacen.id, productoIds);
+        for (const [id, valor] of porProducto) {
+          total.set(id, sumarCantidades(total.get(id) ?? '0', valor.disponible));
+        }
+      }
+      return Object.fromEntries(total);
     });
   }
 

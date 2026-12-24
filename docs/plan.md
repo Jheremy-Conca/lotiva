@@ -1,7 +1,7 @@
 # Plan de Lotiva
 
-Revisión del 24/12/2026: código en `main` (PR 1 a 31), `docs/decisiones/` (0001 a 0014) y el
-paso 5b terminado. Se actualiza al terminar cada etapa.
+Revisión del 24/12/2026: código en `main` (PR 1 a 31), `docs/decisiones/` (0001 a 0015), el
+paso 5b terminado y la etapa 3a programada. Se actualiza al terminar cada etapa.
 
 ## 1. Estado de los módulos
 
@@ -13,6 +13,7 @@ paso 5b terminado. Se actualiza al terminar cada etapa.
 | Proformas            | Funciona              | Crear, editar, emitir sin aprobación, anular, PDF, precio de referencia por cliente                                                                                               |
 | Inventario y compras | Funciona (confirmado) | Almacenes, proveedores, órdenes de compra, recepciones con lote y vencimiento, ajustes, transferencias, fraccionamiento, stock, lotes por vencer, kardex, costo promedio en soles |
 | Pedidos (5a)         | Funciona              | Crear desde la proforma, aprobar (reserva stock) y anular con motivo. En `main`; falta que el usuario lo confirme a mano                                                          |
+| Solicitudes (3a)     | Programada            | Bandeja por vendedor con próxima acción, duplicar proforma, stock a la vista, mensaje para WhatsApp. Falta que el usuario lo pruebe a mano                                        |
 | Despacho (5b)        | Funciona (confirmado) | En dos pasos (preparado y despachado); por lotes, primero el que vence antes; parcial; lote vencido no sale; kardex; opción de vencimiento obligatorio. En `main` (PR 31)         |
 | Worker               | A medias              | Solo se conecta a pg-boss; todavía no procesa tareas                                                                                                                              |
 | Comprobantes, guías  | Faltan                | Plan aprobado (5c a 5g)                                                                                                                                                           |
@@ -57,16 +58,19 @@ Toda etapa termina cuando, además de lo propio:
    stock negativo; cada salida aparece en el kardex.
    Estado: terminada (PR 31, decisión 0014, sección 5b). El usuario la probó a mano el
    24/12/2026 con el ejemplo 4 y confirmó que funciona.
-3. **Ventas rápidas y seguimiento.**
-   - Bandeja por vendedor: por cotizar, enviadas, por seguir, ganadas y perdidas con motivo.
-   - Registrar una solicitud en segundos, con próxima acción y fecha.
-   - Avisos de clientes sin atender y de proformas sin respuesta.
-   - Duplicar una proforma con el último precio del cliente y el stock a la vista.
-   - Descuento por línea con motivo y auditoría; sobre el tope de la empresa, pide aprobación.
-   - Mensaje listo para copiar en WhatsApp (sin agente automático).
-
-   Terminada: un vendedor ve solo su bandeja; los avisos salen en la fecha correcta; un
-   descuento sobre el tope no se emite sin aprobación.
+3. **Ventas rápidas y seguimiento.** Dividida en dos (decisión 0015).
+   - **3a Solicitudes y seguimiento.** Bandeja por vendedor: por seguir hoy, por cotizar,
+     enviadas, ganadas y perdidas con motivo. Registrar una solicitud en segundos (cliente y
+     mensaje), con próxima acción y fecha. Duplicar una proforma con el último precio del
+     cliente y el stock a la vista. Mensaje listo para copiar en WhatsApp (sin agente).
+     Terminada: una solicitud se registra solo con cliente y mensaje; ninguna abierta queda
+     sin próxima fecha; las atrasadas salen primero; duplicar no cambia la original; cada
+     vendedor ve solo lo que sus permisos permiten; se usa cómodo desde el celular.
+     Estado: programada (PR abierto); falta que el usuario la pruebe a mano.
+   - **3b Avisos y descuentos.** Avisos de clientes sin atender y de proformas sin respuesta.
+     Descuento por línea con motivo y auditoría; sobre el tope de la empresa, pide aprobación.
+     Terminada: los avisos salen en la fecha correcta; un descuento sobre el tope no se emite
+     sin aprobación.
 
 4. **Ambiente de prueba.** Render (web, api y worker), datos ficticios, Sentry sin datos
    personales, backup con restauración probada.
@@ -111,7 +115,7 @@ Van como configuración de la empresa, nunca fijas en el código; otra empresa p
 | Proformas en dólares, precios sin IGV e IGV aparte                               | Ya existe                |
 | Contado por defecto; crédito a 15 o 30 días; más de 30 pide aprobación           | 5d                       |
 | Límite de crédito por cliente; deuda vencida bloquea crédito nuevo               | 5d y cuentas por cobrar  |
-| Descuento y anulación por el vendedor, con motivo y auditoría; tope configurable | Ventas rápidas           |
+| Descuento y anulación por el vendedor, con motivo y auditoría; tope configurable | Ventas rápidas (3b)      |
 | Nota de venta: documento interno del pedido                                      | 5d                       |
 
 La empresa indica que vende con IGV normal y sin detracción, percepción, exonerados, inafectos

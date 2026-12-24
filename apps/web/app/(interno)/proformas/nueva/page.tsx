@@ -1,19 +1,45 @@
-import { configuracionProformasSchema } from '@lotiva/shared';
+import {
+  ETIQUETAS_TIPOS_DOCUMENTO,
+  clienteSchema,
+  configuracionProformasSchema,
+} from '@lotiva/shared';
 import { redirect } from 'next/navigation';
 import { llamarApi, mensajeDeError } from '@/lib/api';
 import { sesionDePagina } from '@/lib/sesion';
 import { Encabezado, SinPermiso } from '../../../componentes/marco';
 import { Aviso } from '../../../componentes/ui';
-import { FormularioProforma } from '../formulario-proforma';
+import { FormularioProforma, type ClienteElegido } from '../formulario-proforma';
 
-export default async function NuevaProforma() {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Con `?clienteId=` (al cotizar desde una solicitud) el cliente ya viene elegido. */
+export default async function NuevaProforma({
+  searchParams,
+}: {
+  searchParams: Promise<{ clienteId?: string }>;
+}) {
   const sesion = await sesionDePagina();
   if (!sesion) return null;
   if (!sesion.empresaActiva) redirect('/');
   if (!sesion.permisos.includes('proformas.crear')) return <SinPermiso />;
 
-  const { estado, cuerpo } = await llamarApi('/proformas/configuracion');
+  const { clienteId } = await searchParams;
+  const [{ estado, cuerpo }, cliente] = await Promise.all([
+    llamarApi('/proformas/configuracion'),
+    clienteId && UUID.test(clienteId) ? llamarApi(`/clientes/${clienteId}`) : null,
+  ]);
   if (estado === 401) redirect('/iniciar-sesion');
+  let clienteInicial: ClienteElegido | undefined;
+  if (cliente?.estado === 200) {
+    const datos = clienteSchema.parse(cliente.cuerpo);
+    if (datos.activo) {
+      clienteInicial = {
+        id: datos.id,
+        nombre: datos.nombre,
+        documento: `${ETIQUETAS_TIPOS_DOCUMENTO[datos.tipoDocumento]} ${datos.numeroDocumento}`,
+      };
+    }
+  }
 
   return (
     <>
@@ -24,7 +50,11 @@ export default async function NuevaProforma() {
       {estado !== 200 ? (
         <Aviso tipo="error">{mensajeDeError(cuerpo)}</Aviso>
       ) : (
-        <FormularioProforma configuracion={configuracionProformasSchema.parse(cuerpo)} />
+        <FormularioProforma
+          configuracion={configuracionProformasSchema.parse(cuerpo)}
+          verStock={sesion.permisos.includes('inventario.ver')}
+          {...(clienteInicial ? { clienteInicial } : {})}
+        />
       )}
     </>
   );

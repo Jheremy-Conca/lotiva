@@ -62,6 +62,7 @@ model Empresa {
   pedidos                Pedido[]
   pedidoLineas           PedidoLinea[]
   despachos              Despacho[]
+  solicitudes            Solicitud[]
   despachoLineas         DespachoLinea[]
 
   @@map("empresas")
@@ -97,6 +98,8 @@ model Usuario {
   pedidosAprobados        Pedido[]          @relation("PedidoAprobador")
   pedidosAnulados         Pedido[]          @relation("PedidoAnulador")
   despachos               Despacho[]        @relation("DespachoCreador")
+  solicitudesCerradas     Solicitud[]       @relation("SolicitudCerrador")
+  solicitudesCreadas      Solicitud[]       @relation("SolicitudCreador")
   despachosHechos         Despacho[]        @relation("DespachoDespachador")
   despachosAnulados       Despacho[]        @relation("DespachoAnulador")
 
@@ -156,6 +159,7 @@ model Membresia {
   clientesAsignados Cliente[]
   proformas         Proforma[]
   pedidos           Pedido[]
+  solicitudes       Solicitud[]
 
   @@unique([empresaId, usuarioId])
   @@index([usuarioId])
@@ -200,11 +204,12 @@ model Cliente {
   creadoEn        DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn   DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  empresa   Empresa           @relation(fields: [empresaId], references: [id])
-  vendedor  Membresia?        @relation(fields: [empresaId, vendedorId], references: [empresaId, usuarioId])
-  contactos ClienteContacto[]
-  proformas Proforma[]
-  pedidos   Pedido[]
+  empresa     Empresa           @relation(fields: [empresaId], references: [id])
+  vendedor    Membresia?        @relation(fields: [empresaId, vendedorId], references: [empresaId, usuarioId])
+  contactos   ClienteContacto[]
+  proformas   Proforma[]
+  pedidos     Pedido[]
+  solicitudes Solicitud[]
 
   @@unique([empresaId, tipoDocumento, numeroDocumento])
   @@unique([empresaId, id])
@@ -405,13 +410,14 @@ model Proforma {
   creadoEn               DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn          DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  empresa    Empresa         @relation(fields: [empresaId], references: [id])
-  cliente    Cliente         @relation(fields: [empresaId, clienteId], references: [empresaId, id])
-  vendedor   Membresia       @relation(fields: [empresaId, vendedorId], references: [empresaId, usuarioId])
-  emitidaPor Usuario?        @relation("ProformaEmisor", fields: [emitidaPorId], references: [id], onDelete: Restrict)
-  anuladaPor Usuario?        @relation("ProformaAnulador", fields: [anuladaPorId], references: [id], onDelete: Restrict)
-  lineas     ProformaLinea[]
-  pedidos    Pedido[]
+  empresa     Empresa         @relation(fields: [empresaId], references: [id])
+  cliente     Cliente         @relation(fields: [empresaId, clienteId], references: [empresaId, id])
+  vendedor    Membresia       @relation(fields: [empresaId, vendedorId], references: [empresaId, usuarioId])
+  emitidaPor  Usuario?        @relation("ProformaEmisor", fields: [emitidaPorId], references: [id], onDelete: Restrict)
+  anuladaPor  Usuario?        @relation("ProformaAnulador", fields: [anuladaPorId], references: [id], onDelete: Restrict)
+  lineas      ProformaLinea[]
+  pedidos     Pedido[]
+  solicitudes Solicitud[]
 
   @@unique([empresaId, serie, correlativo])
   @@unique([empresaId, id])
@@ -1090,5 +1096,44 @@ model DespachoLinea {
   @@unique([despachoId, orden])
   @@index([empresaId, productoId])
   @@map("despacho_lineas")
+  @@schema("lotiva")
+}
+
+/// Solicitud de un cliente y su seguimiento (etapa 3a). Abierta, siempre con próxima acción y
+/// fecha. Ganada o perdida guarda quién la cerró, cuándo y el motivo (obligatorio si se perdió).
+model Solicitud {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId     String    @map("empresa_id") @db.Uuid
+  /// Ver ESTADOS_SOLICITUD en packages/shared.
+  estado        String    @default("por_cotizar")
+  clienteId     String    @map("cliente_id") @db.Uuid
+  /// Quien la atiende.
+  vendedorId    String    @map("vendedor_id") @db.Uuid
+  mensaje       String
+  proximaAccion String?   @map("proxima_accion")
+  proximaFecha  DateTime? @map("proxima_fecha") @db.Date
+  /// Proforma enviada al cliente por esta solicitud.
+  proformaId    String?   @map("proforma_id") @db.Uuid
+  cerradaPorId  String?   @map("cerrada_por_id") @db.Uuid
+  cerradaEn     DateTime? @map("cerrada_en") @db.Timestamptz(3)
+  motivoCierre  String?   @map("motivo_cierre")
+  /// Evita duplicarla si la misma solicitud se envía dos veces.
+  idSolicitud   String    @map("id_solicitud") @db.Uuid
+  creadaPorId   String    @map("creada_por_id") @db.Uuid
+  creadaEn      DateTime  @default(now()) @map("creada_en") @db.Timestamptz(3)
+  actualizadoEn DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa    Empresa   @relation(fields: [empresaId], references: [id])
+  cliente    Cliente   @relation(fields: [empresaId, clienteId], references: [empresaId, id])
+  vendedor   Membresia @relation(fields: [empresaId, vendedorId], references: [empresaId, usuarioId])
+  proforma   Proforma? @relation(fields: [empresaId, proformaId], references: [empresaId, id])
+  cerradaPor Usuario?  @relation("SolicitudCerrador", fields: [cerradaPorId], references: [id], onDelete: Restrict)
+  creadaPor  Usuario   @relation("SolicitudCreador", fields: [creadaPorId], references: [id], onDelete: Restrict)
+
+  @@unique([empresaId, idSolicitud])
+  @@unique([empresaId, id])
+  @@index([empresaId, vendedorId, estado, proximaFecha])
+  @@index([empresaId, estado, proximaFecha])
+  @@map("solicitudes")
   @@schema("lotiva")
 }

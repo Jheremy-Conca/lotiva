@@ -74,6 +74,14 @@ export class ProformasController {
     return this.proformas.crear(sesion, validar(datosProformaSchema, cuerpo));
   }
 
+  /** Borrador nuevo con los mismos productos y el último precio del cliente. */
+  @Post(':id/duplicar')
+  @HttpCode(201)
+  @RequierePermiso('proformas.crear')
+  async duplicar(@Sesion() sesion: SesionValidada, @Param('id') id: string): Promise<Proforma> {
+    return this.proformas.duplicar(sesion, validar(idSchema, id));
+  }
+
   /** Las propias con "proformas.crear"; las de otros, además, con "proformas.editar". */
   @Put(':id')
   @RequierePermiso('proformas.crear')

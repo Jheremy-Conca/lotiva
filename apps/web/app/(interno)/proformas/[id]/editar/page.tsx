@@ -65,6 +65,7 @@ export default async function EditarProforma({ params }: { params: Promise<{ id:
         descripcion="El número y la fecha de emisión no cambian."
       />
       <FormularioProforma
+        verStock={sesion.permisos.includes('inventario.ver')}
         proforma={proforma}
         configuracion={configuracionProformasSchema.parse(configuracion.cuerpo)}
       />
