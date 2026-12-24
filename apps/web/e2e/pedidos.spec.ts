@@ -88,7 +88,7 @@ test('crea pedidos desde la proforma, aprueba uno y reserva su stock (ejemplo 3)
   const linea = page.getByRole('row', { name: new RegExp(producto) });
   await expect(linea).toContainText('300 g');
   await expect(linea).toContainText('500 g');
-  await expect(page.getByText(proformaA)).toBeVisible();
+  await expect(page.getByRole('link', { name: proformaA })).toBeVisible();
   await page.getByRole('button', { name: 'Aprobar y reservar stock' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Sí, aprobar' }).click();
   await expect(

@@ -120,8 +120,9 @@ test.describe.serial('solicitudes y seguimiento', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
     test('marcar enviada, reprogramar y perder con motivo', async ({ page }) => {
+      // La empresa activa (Demo Sur) quedó guardada en la prueba anterior; en el celular el
+      // selector de empresa está dentro del menú.
       await entrar(page, ADMIN_SUR);
-      await usarEmpresa(page, 'Demo Sur');
       await abrir(page, '/solicitudes?vista=por_cotizar');
       const s = tarjeta(page, cliente);
 
