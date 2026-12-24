@@ -1,25 +1,26 @@
 # Plan de Lotiva
 
-Revisión del 24/12/2026: código en `main` (PR 1 a 32), `docs/decisiones/` (0001 a 0015), el
-paso 5b y la etapa 3a terminados. Se actualiza al terminar cada etapa.
+Revisión del 24/12/2026: código en `main` (PR 1 a 32), `docs/decisiones/` (0001 a 0016), el
+paso 5b y las etapas 3a y 3b terminadas. Se actualiza al terminar cada etapa.
 
 ## 1. Estado de los módulos
 
-| Módulo               | Estado                | Qué hay                                                                                                                                                                           |
-| -------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Base                 | Funciona              | Monorepo, CI, login, invitaciones, usuarios, roles y permisos editables, auditoría, datos y logo de la empresa                                                                    |
-| Clientes             | Funciona              | RUC o DNI, contactos, vendedor asignado, importación desde Excel                                                                                                                  |
-| Productos            | Funciona              | Unidades, presentaciones, categorías, código automático, precio de lista, importación desde Excel                                                                                 |
-| Proformas            | Funciona              | Crear, editar, emitir sin aprobación, anular, PDF, precio de referencia por cliente                                                                                               |
-| Inventario y compras | Funciona (confirmado) | Almacenes, proveedores, órdenes de compra, recepciones con lote y vencimiento, ajustes, transferencias, fraccionamiento, stock, lotes por vencer, kardex, costo promedio en soles |
-| Pedidos (5a)         | Funciona              | Crear desde la proforma, aprobar (reserva stock) y anular con motivo. En `main`; falta que el usuario lo confirme a mano                                                          |
-| Solicitudes (3a)     | Funciona              | Bandeja por vendedor con próxima acción, duplicar proforma, stock a la vista, mensaje para WhatsApp. El usuario lo probó a mano el 24/12/2026 y confirmó que funciona             |
-| Despacho (5b)        | Funciona (confirmado) | En dos pasos (preparado y despachado); por lotes, primero el que vence antes; parcial; lote vencido no sale; kardex; opción de vencimiento obligatorio. En `main` (PR 31)         |
-| Worker               | A medias              | Solo se conecta a pg-boss; todavía no procesa tareas                                                                                                                              |
-| Comprobantes, guías  | Faltan                | Plan aprobado (5c a 5g)                                                                                                                                                           |
-| Alta de empresas     | Falta                 | Hoy las empresas se crean por script                                                                                                                                              |
-| Producción           | Falta                 | Sin Sentry, sin despliegue en Render, sin backups probados                                                                                                                        |
-| Agente de WhatsApp   | Falta                 | No desarrollar todavía                                                                                                                                                            |
+| Módulo                   | Estado                | Qué hay                                                                                                                                                                           |
+| ------------------------ | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base                     | Funciona              | Monorepo, CI, login, invitaciones, usuarios, roles y permisos editables, auditoría, datos y logo de la empresa                                                                    |
+| Clientes                 | Funciona              | RUC o DNI, contactos, vendedor asignado, importación desde Excel                                                                                                                  |
+| Productos                | Funciona              | Unidades, presentaciones, categorías, código automático, precio de lista, importación desde Excel                                                                                 |
+| Proformas                | Funciona              | Crear, editar, emitir sin aprobación, anular, PDF, precio de referencia por cliente                                                                                               |
+| Inventario y compras     | Funciona (confirmado) | Almacenes, proveedores, órdenes de compra, recepciones con lote y vencimiento, ajustes, transferencias, fraccionamiento, stock, lotes por vencer, kardex, costo promedio en soles |
+| Pedidos (5a)             | Funciona              | Crear desde la proforma, aprobar (reserva stock) y anular con motivo. En `main`; falta que el usuario lo confirme a mano                                                          |
+| Solicitudes (3a)         | Funciona              | Bandeja por vendedor con próxima acción, duplicar proforma, stock a la vista, mensaje para WhatsApp. El usuario lo probó a mano el 24/12/2026 y confirmó que funciona             |
+| Avisos y descuentos (3b) | Funciona              | Descuento por línea con motivo, tope de la empresa con aprobación, avisos de clientes sin atender y proformas sin respuesta. PR abierto; falta que el usuario lo confirme a mano  |
+| Despacho (5b)            | Funciona (confirmado) | En dos pasos (preparado y despachado); por lotes, primero el que vence antes; parcial; lote vencido no sale; kardex; opción de vencimiento obligatorio. En `main` (PR 31)         |
+| Worker                   | A medias              | Solo se conecta a pg-boss; todavía no procesa tareas                                                                                                                              |
+| Comprobantes, guías      | Faltan                | Plan aprobado (5c a 5g)                                                                                                                                                           |
+| Alta de empresas         | Falta                 | Hoy las empresas se crean por script                                                                                                                                              |
+| Producción               | Falta                 | Sin Sentry, sin despliegue en Render, sin backups probados                                                                                                                        |
+| Agente de WhatsApp       | Falta                 | No desarrollar todavía                                                                                                                                                            |
 
 ## 2. Comparación con la base pedida
 
@@ -72,6 +73,9 @@ Toda etapa termina cuando, además de lo propio:
      Descuento por línea con motivo y auditoría; sobre el tope de la empresa, pide aprobación.
      Terminada: los avisos salen en la fecha correcta; un descuento sobre el tope no se emite
      sin aprobación.
+     Estado: programada (decisión 0016; typecheck, lint, build, 382 de integración y 55 de
+     navegador, incluida la de celular). PR abierto, sin fusionar; falta que el usuario la
+     pruebe a mano.
 
 4. **Ambiente de prueba.** Render (web, api y worker), datos ficticios, Sentry sin datos
    personales, backup con restauración probada.
@@ -116,7 +120,7 @@ Van como configuración de la empresa, nunca fijas en el código; otra empresa p
 | Proformas en dólares, precios sin IGV e IGV aparte                               | Ya existe                |
 | Contado por defecto; crédito a 15 o 30 días; más de 30 pide aprobación           | 5d                       |
 | Límite de crédito por cliente; deuda vencida bloquea crédito nuevo               | 5d y cuentas por cobrar  |
-| Descuento y anulación por el vendedor, con motivo y auditoría; tope configurable | Ventas rápidas (3b)      |
+| Descuento y anulación por el vendedor, con motivo y auditoría; tope configurable | 3b: Empresa → Ventas     |
 | Nota de venta: documento interno del pedido                                      | 5d                       |
 
 La empresa indica que vende con IGV normal y sin detracción, percepción, exonerados, inafectos

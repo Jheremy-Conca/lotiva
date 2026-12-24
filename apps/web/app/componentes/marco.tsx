@@ -7,6 +7,7 @@ import { Separator } from '@/components/ui/separator';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { cerrarSesion } from '../acciones';
 import { BotonTema } from './boton-tema';
+import { CampanaAvisos } from './campana-avisos';
 import { MenuLateral } from './menu-lateral';
 import { SelectorEmpresa } from './selector-empresa';
 import { Aviso } from './ui';
@@ -36,6 +37,7 @@ export async function Marco({
                 activaId={sesion.empresaActiva?.id ?? null}
               />
             )}
+            {sesion.empresaActiva && <CampanaAvisos />}
             <BotonTema />
           </div>
         </header>

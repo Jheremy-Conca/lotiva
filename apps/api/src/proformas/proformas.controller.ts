@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import {
   anulacionProformaSchema,
+  aprobacionDescuentoSchema,
   consultaPrecioSugeridoSchema,
   datosProformaSchema,
   emisionProformaSchema,
@@ -109,6 +110,20 @@ export class ProformasController {
     const idValido = validar(idSchema, id);
     const { actualizadoEn } = validar(emisionProformaSchema, cuerpo);
     return this.proformas.emitir(sesion, idValido, actualizadoEn);
+  }
+
+  /** Descuento sobre el tope: lo aprueba otra persona con "proformas.aprobar_descuentos". */
+  @Post(':id/aprobar-descuento')
+  @HttpCode(200)
+  @RequierePermiso('proformas.aprobar_descuentos')
+  async aprobarDescuento(
+    @Sesion() sesion: SesionValidada,
+    @Param('id') id: string,
+    @Body() cuerpo: unknown,
+  ): Promise<Proforma> {
+    const idValido = validar(idSchema, id);
+    const { actualizadoEn } = validar(aprobacionDescuentoSchema, cuerpo);
+    return this.proformas.aprobarDescuento(sesion, idValido, actualizadoEn);
   }
 
   @Post(':id/anular')

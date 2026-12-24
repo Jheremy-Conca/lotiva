@@ -128,7 +128,16 @@ describe('datos de una proforma', () => {
       tipoCambio: null,
       diasVigencia: 7,
       condicionPago: 'Contado',
-      lineas: [{ productoId: PRODUCTO, cantidad: '400', precio: '2.8' }],
+      // Desde la 3b, cada línea trae su descuento: vacío es 0 y sin motivo.
+      lineas: [
+        {
+          productoId: PRODUCTO,
+          cantidad: '400',
+          precio: '2.8',
+          descuento: '0',
+          motivoDescuento: null,
+        },
+      ],
     });
   });
 

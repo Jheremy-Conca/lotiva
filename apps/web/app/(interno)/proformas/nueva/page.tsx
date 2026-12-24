@@ -1,7 +1,9 @@
 import {
   ETIQUETAS_TIPOS_DOCUMENTO,
+  OPCIONES_VENTAS_INICIALES,
   clienteSchema,
   configuracionProformasSchema,
+  opcionesVentasSchema,
 } from '@lotiva/shared';
 import { redirect } from 'next/navigation';
 import { llamarApi, mensajeDeError } from '@/lib/api';
@@ -24,8 +26,9 @@ export default async function NuevaProforma({
   if (!sesion.permisos.includes('proformas.crear')) return <SinPermiso />;
 
   const { clienteId } = await searchParams;
-  const [{ estado, cuerpo }, cliente] = await Promise.all([
+  const [{ estado, cuerpo }, ventas, cliente] = await Promise.all([
     llamarApi('/proformas/configuracion'),
+    llamarApi('/empresa/ventas'),
     clienteId && UUID.test(clienteId) ? llamarApi(`/clientes/${clienteId}`) : null,
   ]);
   if (estado === 401) redirect('/iniciar-sesion');
@@ -53,6 +56,11 @@ export default async function NuevaProforma({
         <FormularioProforma
           configuracion={configuracionProformasSchema.parse(cuerpo)}
           verStock={sesion.permisos.includes('inventario.ver')}
+          topeDescuento={
+            ventas.estado === 200
+              ? opcionesVentasSchema.parse(ventas.cuerpo).topeDescuento
+              : OPCIONES_VENTAS_INICIALES.topeDescuento
+          }
           {...(clienteInicial ? { clienteInicial } : {})}
         />
       )}

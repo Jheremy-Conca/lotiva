@@ -14,6 +14,7 @@ import { ProformasModule } from './proformas/proformas.module.js';
 import { RolesModule } from './roles/roles.module.js';
 import { SaludModule } from './salud/salud.module.js';
 import { SolicitudesModule } from './solicitudes/solicitudes.module.js';
+import { AvisosModule } from './avisos/avisos.module.js';
 import { UsuariosModule } from './usuarios/usuarios.module.js';
 
 @Module({
@@ -32,6 +33,7 @@ import { UsuariosModule } from './usuarios/usuarios.module.js';
     InventarioModule,
     PedidosModule,
     SolicitudesModule,
+    AvisosModule,
     ComprasModule,
     SaludModule,
   ],

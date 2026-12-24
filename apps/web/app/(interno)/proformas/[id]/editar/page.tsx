@@ -67,6 +67,7 @@ export default async function EditarProforma({ params }: { params: Promise<{ id:
       <FormularioProforma
         verStock={sesion.permisos.includes('inventario.ver')}
         proforma={proforma}
+        topeDescuento={proforma.descuento.tope}
         configuracion={configuracionProformasSchema.parse(configuracion.cuerpo)}
       />
     </>

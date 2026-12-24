@@ -29,6 +29,11 @@ const PROFORMA: Proforma = {
       unidad: 'g',
       cantidad: '400',
       precio: '2.8',
+      descuento: '0',
+      descuentoMonto: '0.00',
+      motivoDescuento: null,
+      descuentoPor: null,
+      descuentoEn: null,
       importe: '1120.00',
     },
     {
@@ -38,12 +43,19 @@ const PROFORMA: Proforma = {
       unidad: 'kg',
       cantidad: '0.5',
       precio: '360',
+      descuento: '0',
+      descuentoMonto: '0.00',
+      motivoDescuento: null,
+      descuentoPor: null,
+      descuentoEn: null,
       importe: '180.00',
     },
   ],
+  descuentos: '0.00',
   gravado: '1930.00',
   igv: '347.40',
   total: '2277.40',
+  descuento: { maximo: '0', tope: '5', estado: 'sin_descuento', aprobacion: null },
   emision: null,
   anulacion: null,
   actualizadoEn: '2026-12-23T15:00:00.000Z',
@@ -108,6 +120,41 @@ describe('contenido del PDF', () => {
     ]);
     expect(contenido.simbolo).toBe('S/');
     expect(contenido.textoPie).toBe('Cuenta ficticia 000-000');
+  });
+
+  it('con descuento: va debajo de la descripción y en los totales', () => {
+    const [primera, segunda] = PROFORMA.lineas;
+    if (!primera || !segunda) throw new Error('Faltan líneas en el ejemplo');
+    const contenido = armarContenido(
+      {
+        ...PROFORMA,
+        lineas: [
+          {
+            ...primera,
+            descuento: '5',
+            descuentoMonto: '56.00',
+            motivoDescuento: 'Cliente frecuente',
+            importe: '1064.00',
+          },
+          segunda,
+        ],
+        descuentos: '56.00',
+        gravado: '1244.00',
+        igv: '223.92',
+        total: '1467.92',
+      },
+      EMPRESA,
+      null,
+    );
+    expect(contenido.lineas[0]?.descripcion).toBe('Ácido ficticio\nDscto. 5 %: -56.00');
+    expect(contenido.lineas[0]?.importe).toBe('1,064.00');
+    expect(contenido.lineas[1]?.descripcion).toBe('Cera ficticia');
+    expect(contenido.totales).toEqual([
+      ['DESCUENTOS', '-56.00'],
+      ['GRAVADO', '1,244.00'],
+      ['IGV 18 %', '223.92'],
+      ['TOTAL', '1,467.92'],
+    ]);
   });
 
   it('en dólares muestra el tipo de cambio', () => {

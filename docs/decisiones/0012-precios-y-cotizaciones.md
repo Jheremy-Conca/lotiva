@@ -32,7 +32,8 @@ del contador están marcadas.
    (**confirmar con el contador**, igual que si algún insumo está exonerado).
 9. **Vigencia:** días por defecto configurables por empresa (0 = vence el mismo día),
    editables en cada proforma.
-10. **Sin descuentos:** si hace falta, se cambia el precio unitario.
+10. **Sin descuentos:** si hace falta, se cambia el precio unitario. (Reemplazado por la
+    decisión 0016: descuento por línea con motivo y tope.)
 11. **Redondeo:** precios unitarios con hasta 4 decimales; importes y totales con 2,
     redondeando la mitad hacia arriba (0.005 → 0.01).
 12. **Editar una emitida:** vuelve a Borrador y hay que emitirla de nuevo; la auditoría

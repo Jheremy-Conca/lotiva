@@ -6,6 +6,7 @@ import {
   mensajeProforma,
   normalizarCantidad,
   proformaSchema,
+  tieneDescuento,
   type Proforma,
 } from '@lotiva/shared';
 import { ClipboardCheck, FileDown, Pencil } from 'lucide-react';
@@ -62,6 +63,10 @@ export default async function FichaProforma({ params }: { params: Promise<{ id: 
   const permisos = {
     emitir: puedeEmitirProforma(sesion, proforma),
     anular: puedeAnularProforma(sesion, proforma),
+    // Nadie aprueba el descuento de su propia proforma; la API también lo impide.
+    aprobarDescuento:
+      sesion.permisos.includes('proformas.aprobar_descuentos') &&
+      proforma.vendedor.id !== sesion.usuario.id,
   };
   // El pedido se crea cuando el cliente acepta una proforma emitida. "Aceptada" quiere decir
   // que ya tiene un pedido vigente.
@@ -114,7 +119,7 @@ export default async function FichaProforma({ params }: { params: Promise<{ id: 
           )}
         </div>
       </Encabezado>
-      {(permisos.emitir || permisos.anular) && (
+      {(permisos.emitir || permisos.anular || permisos.aprobarDescuento) && (
         <AccionesProforma
           // Al cambiar de estado, se vuelve a montar con la proforma nueva.
           key={proforma.actualizadoEn}
@@ -150,6 +155,18 @@ function Historial({ proforma }: { proforma: Proforma }) {
         <Aviso tipo="error">
           Anulada por {anulacion.por.nombre} el {cuando(anulacion.en)} · Motivo: {anulacion.motivo}
         </Aviso>
+      )}
+      {proforma.descuento.estado === 'por_aprobar' && !anulacion && (
+        <Aviso tipo="error">
+          Un descuento de {proforma.descuento.maximo} % supera el tope de {proforma.descuento.tope}{' '}
+          %: el Encargado o el Administrador debe aprobarlo antes de emitir.
+        </Aviso>
+      )}
+      {proforma.descuento.aprobacion && (
+        <p className="text-sm text-muted-foreground">
+          Descuento aprobado por {proforma.descuento.aprobacion.por.nombre} el{' '}
+          {cuando(proforma.descuento.aprobacion.en)}.
+        </p>
       )}
       {emision && !anulacion && (
         <Aviso tipo="exito">
@@ -222,6 +239,7 @@ function Lineas({ proforma }: { proforma: Proforma }) {
             <TableHead>Unidad</TableHead>
             <TableHead className="text-right">Cant.</TableHead>
             <TableHead className="text-right">V. unit. sin IGV</TableHead>
+            <TableHead className="text-right">Dscto.</TableHead>
             <TableHead className="text-right">V. venta</TableHead>
           </TableRow>
         </TableHeader>
@@ -229,7 +247,21 @@ function Lineas({ proforma }: { proforma: Proforma }) {
           {proforma.lineas.map((linea, indice) => (
             <TableRow key={`${linea.productoId}-${String(indice)}`}>
               <TableCell className="tabular-nums">{linea.codigo}</TableCell>
-              <TableCell>{linea.descripcion}</TableCell>
+              <TableCell className="whitespace-normal">
+                {linea.descripcion}
+                {tieneDescuento(linea.descuento) && (
+                  <span className="block text-xs text-muted-foreground">
+                    Descuento: {linea.motivoDescuento}
+                    {linea.descuentoPor && linea.descuentoEn && (
+                      <>
+                        {' '}
+                        · {linea.descuentoPor.nombre},{' '}
+                        {formatoMomento.format(new Date(linea.descuentoEn))}
+                      </>
+                    )}
+                  </span>
+                )}
+              </TableCell>
               <TableCell>{linea.unidad}</TableCell>
               <TableCell className="text-right tabular-nums">
                 {formatearCantidad(linea.cantidad)}
@@ -237,25 +269,45 @@ function Lineas({ proforma }: { proforma: Proforma }) {
               <TableCell className="text-right tabular-nums">
                 {formatearCantidad(normalizarCantidad(linea.precio))}
               </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {tieneDescuento(linea.descuento) ? (
+                  <>
+                    {formatearCantidad(linea.descuento)} %
+                    <span className="block text-xs text-muted-foreground">
+                      −{monto(linea.descuentoMonto)}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-muted-foreground">—</span>
+                )}
+              </TableCell>
               <TableCell className="text-right tabular-nums">{monto(linea.importe)}</TableCell>
             </TableRow>
           ))}
         </TableBody>
         <TableFooter className="tabular-nums">
+          {tieneDescuento(proforma.descuentos) && (
+            <TableRow>
+              <TableCell colSpan={6} className="text-right">
+                Descuentos
+              </TableCell>
+              <TableCell className="text-right">−{monto(proforma.descuentos)}</TableCell>
+            </TableRow>
+          )}
           <TableRow>
-            <TableCell colSpan={5} className="text-right">
+            <TableCell colSpan={6} className="text-right">
               Gravado
             </TableCell>
             <TableCell className="text-right">{monto(proforma.gravado)}</TableCell>
           </TableRow>
           <TableRow>
-            <TableCell colSpan={5} className="text-right">
+            <TableCell colSpan={6} className="text-right">
               IGV ({tasa} %)
             </TableCell>
             <TableCell className="text-right">{monto(proforma.igv)}</TableCell>
           </TableRow>
           <TableRow>
-            <TableCell colSpan={5} className="text-right font-semibold">
+            <TableCell colSpan={6} className="text-right font-semibold">
               Total
             </TableCell>
             <TableCell className="text-right font-semibold">{monto(proforma.total)}</TableCell>

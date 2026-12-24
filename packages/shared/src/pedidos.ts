@@ -79,6 +79,10 @@ export const lineaPedidoSchema = z.object({
   unidad: z.enum(UNIDADES),
   cantidad: z.string(),
   precio: z.string(),
+  /** Copia del descuento de la proforma: porcentaje y monto. */
+  descuento: z.string(),
+  descuentoMonto: z.string(),
+  /** cantidad × precio − descuento. */
   importe: z.string(),
   /**
    * Solo por aprobar: cuánto hay para reservar de ese producto en el almacén (sin contar

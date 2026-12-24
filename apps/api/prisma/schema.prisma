@@ -64,6 +64,8 @@ model Empresa {
   despachos              Despacho[]
   solicitudes            Solicitud[]
   despachoLineas         DespachoLinea[]
+  configuracionVentas    ConfiguracionVentas?
+  avisosAtendidos        AvisoAtendido[]
 
   @@map("empresas")
   @@schema("lotiva")
@@ -102,6 +104,9 @@ model Usuario {
   solicitudesCreadas      Solicitud[]       @relation("SolicitudCreador")
   despachosHechos         Despacho[]        @relation("DespachoDespachador")
   despachosAnulados       Despacho[]        @relation("DespachoAnulador")
+  descuentosPuestos       ProformaLinea[]   @relation("DescuentoAutor")
+  descuentosAprobados     Proforma[]        @relation("DescuentoAprobador")
+  avisosAtendidos         AvisoAtendido[]   @relation("AvisoAtendidoPor")
 
   @@map("usuarios")
   @@schema("lotiva")
@@ -400,6 +405,13 @@ model Proforma {
   gravado                Decimal   @db.Decimal(16, 2)
   igv                    Decimal   @db.Decimal(16, 2)
   total                  Decimal   @db.Decimal(16, 2)
+  /// Suma de los descuentos de las líneas (ya restados del gravado).
+  descuentos             Decimal   @default(0) @db.Decimal(16, 2)
+  /// Mayor descuento de sus líneas, en porcentaje.
+  descuentoMaximo        Decimal   @default(0) @map("descuento_maximo") @db.Decimal(5, 2)
+  /// Aprobación de un descuento sobre el tope. Se borra si cambian las líneas.
+  descuentoAprobadoPorId String?   @map("descuento_aprobado_por_id") @db.Uuid
+  descuentoAprobadoEn    DateTime? @map("descuento_aprobado_en") @db.Timestamptz(3)
   /// Quién la emitió y cuándo. Se borra al editarla (vuelve a borrador).
   emitidaPorId           String?   @map("emitida_por_id") @db.Uuid
   emitidaEn              DateTime? @map("emitida_en") @db.Timestamptz(3)
@@ -410,43 +422,53 @@ model Proforma {
   creadoEn               DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn          DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  empresa     Empresa         @relation(fields: [empresaId], references: [id])
-  cliente     Cliente         @relation(fields: [empresaId, clienteId], references: [empresaId, id])
-  vendedor    Membresia       @relation(fields: [empresaId, vendedorId], references: [empresaId, usuarioId])
-  emitidaPor  Usuario?        @relation("ProformaEmisor", fields: [emitidaPorId], references: [id], onDelete: Restrict)
-  anuladaPor  Usuario?        @relation("ProformaAnulador", fields: [anuladaPorId], references: [id], onDelete: Restrict)
-  lineas      ProformaLinea[]
-  pedidos     Pedido[]
-  solicitudes Solicitud[]
+  empresa              Empresa         @relation(fields: [empresaId], references: [id])
+  cliente              Cliente         @relation(fields: [empresaId, clienteId], references: [empresaId, id])
+  vendedor             Membresia       @relation(fields: [empresaId, vendedorId], references: [empresaId, usuarioId])
+  emitidaPor           Usuario?        @relation("ProformaEmisor", fields: [emitidaPorId], references: [id], onDelete: Restrict)
+  anuladaPor           Usuario?        @relation("ProformaAnulador", fields: [anuladaPorId], references: [id], onDelete: Restrict)
+  descuentoAprobadoPor Usuario?        @relation("DescuentoAprobador", fields: [descuentoAprobadoPorId], references: [id], onDelete: Restrict)
+  lineas               ProformaLinea[]
+  pedidos              Pedido[]
+  solicitudes          Solicitud[]
 
   @@unique([empresaId, serie, correlativo])
   @@unique([empresaId, id])
   @@index([empresaId, fechaEmision(sort: Desc)])
   @@index([empresaId, clienteId])
+  @@index([empresaId, estado, vendedorId])
   @@map("proformas")
   @@schema("lotiva")
 }
 
 /// Línea de una proforma, con copia del producto al guardar.
 model ProformaLinea {
-  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  empresaId   String  @map("empresa_id") @db.Uuid
-  proformaId  String  @map("proforma_id") @db.Uuid
-  orden       Int
-  productoId  String  @map("producto_id") @db.Uuid
-  codigo      String
-  descripcion String
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId       String    @map("empresa_id") @db.Uuid
+  proformaId      String    @map("proforma_id") @db.Uuid
+  orden           Int
+  productoId      String    @map("producto_id") @db.Uuid
+  codigo          String
+  descripcion     String
   /// Unidad base del producto al guardar.
-  unidad      String
-  cantidad    Decimal @db.Decimal(18, 6)
+  unidad          String
+  cantidad        Decimal   @db.Decimal(18, 6)
   /// Valor unitario sin IGV.
-  precio      Decimal @db.Decimal(16, 4)
-  /// cantidad × precio, con 2 decimales.
-  importe     Decimal @db.Decimal(16, 2)
+  precio          Decimal   @db.Decimal(16, 4)
+  /// Descuento en porcentaje y monto descontado (decisión 0016).
+  descuento       Decimal   @default(0) @db.Decimal(5, 2)
+  descuentoMonto  Decimal   @default(0) @map("descuento_monto") @db.Decimal(16, 2)
+  /// Por qué, quién y cuándo. Vacíos si no hay descuento.
+  motivoDescuento String?   @map("motivo_descuento")
+  descuentoPorId  String?   @map("descuento_por_id") @db.Uuid
+  descuentoEn     DateTime? @map("descuento_en") @db.Timestamptz(3)
+  /// cantidad × precio − descuento, con 2 decimales.
+  importe         Decimal   @db.Decimal(16, 2)
 
-  empresa  Empresa  @relation(fields: [empresaId], references: [id])
-  proforma Proforma @relation(fields: [empresaId, proformaId], references: [empresaId, id])
-  producto Producto @relation(fields: [empresaId, productoId], references: [empresaId, id])
+  empresa      Empresa  @relation(fields: [empresaId], references: [id])
+  proforma     Proforma @relation(fields: [empresaId, proformaId], references: [empresaId, id])
+  producto     Producto @relation(fields: [empresaId, productoId], references: [empresaId, id])
+  descuentoPor Usuario? @relation("DescuentoAutor", fields: [descuentoPorId], references: [id], onDelete: Restrict)
 
   @@unique([proformaId, orden])
   @@index([empresaId, productoId])
@@ -1012,17 +1034,20 @@ model Pedido {
 
 /// Línea del pedido: copia de la línea de la proforma. La cantidad va en la unidad base.
 model PedidoLinea {
-  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  empresaId   String  @map("empresa_id") @db.Uuid
-  pedidoId    String  @map("pedido_id") @db.Uuid
-  orden       Int
-  productoId  String  @map("producto_id") @db.Uuid
-  codigo      String
-  descripcion String
-  unidad      String
-  cantidad    Decimal @db.Decimal(18, 6)
-  precio      Decimal @db.Decimal(16, 4)
-  importe     Decimal @db.Decimal(16, 2)
+  id             String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId      String  @map("empresa_id") @db.Uuid
+  pedidoId       String  @map("pedido_id") @db.Uuid
+  orden          Int
+  productoId     String  @map("producto_id") @db.Uuid
+  codigo         String
+  descripcion    String
+  unidad         String
+  cantidad       Decimal @db.Decimal(18, 6)
+  precio         Decimal @db.Decimal(16, 4)
+  /// Copia del descuento de la proforma.
+  descuento      Decimal @default(0) @db.Decimal(5, 2)
+  descuentoMonto Decimal @default(0) @map("descuento_monto") @db.Decimal(16, 2)
+  importe        Decimal @db.Decimal(16, 2)
 
   empresa  Empresa  @relation(fields: [empresaId], references: [id])
   pedido   Pedido   @relation(fields: [empresaId, pedidoId], references: [empresaId, id])
@@ -1135,5 +1160,39 @@ model Solicitud {
   @@index([empresaId, vendedorId, estado, proximaFecha])
   @@index([empresaId, estado, proximaFecha])
   @@map("solicitudes")
+  @@schema("lotiva")
+}
+
+/// Opciones de ventas de la empresa (etapa 3b): tope de descuento y días de los avisos.
+model ConfiguracionVentas {
+  empresaId          String   @id @map("empresa_id") @db.Uuid
+  /// Porcentaje: un descuento mayor pide aprobación antes de emitir.
+  topeDescuento      Decimal  @map("tope_descuento") @db.Decimal(5, 2)
+  diasAvisoSolicitud Int      @map("dias_aviso_solicitud")
+  diasAvisoProforma  Int      @map("dias_aviso_proforma")
+  actualizadoEn      DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@map("configuraciones_ventas")
+  @@schema("lotiva")
+}
+
+/// Aviso que una persona marcó como atendido a mano. No vuelve a salir.
+model AvisoAtendido {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId     String   @map("empresa_id") @db.Uuid
+  /// Ver TIPOS_AVISO_ATENDIBLES en packages/shared.
+  tipo          String
+  /// La solicitud o la proforma del aviso.
+  entidadId     String   @map("entidad_id") @db.Uuid
+  atendidoPorId String   @map("atendido_por_id") @db.Uuid
+  atendidoEn    DateTime @default(now()) @map("atendido_en") @db.Timestamptz(3)
+
+  empresa     Empresa @relation(fields: [empresaId], references: [id])
+  atendidoPor Usuario @relation("AvisoAtendidoPor", fields: [atendidoPorId], references: [id], onDelete: Restrict)
+
+  @@unique([empresaId, tipo, entidadId])
+  @@map("avisos_atendidos")
   @@schema("lotiva")
 }

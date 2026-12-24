@@ -76,7 +76,21 @@ const CAMPOS_PROFORMA: readonly [string, string][] = [
   ['diasVigencia', 'Días de vigencia'],
   ['condicionPago', 'Condición de pago'],
   ['lineas', 'Productos'],
+  ['descuentos', 'Descuentos'],
   ['total', 'Total'],
+];
+
+const CAMPOS_APROBACION_DESCUENTO: readonly [string, string][] = [
+  ['descuento', 'Descuento'],
+  ['tope', 'Tope de la empresa'],
+  ['lineas', 'Líneas con descuento'],
+  ['descuentos', 'Total descontado'],
+];
+
+const CAMPOS_VENTAS: readonly [string, string][] = [
+  ['topeDescuento', 'Tope de descuento sin aprobación'],
+  ['diasAvisoSolicitud', 'Aviso de cliente sin atender'],
+  ['diasAvisoProforma', 'Aviso de proforma sin respuesta'],
 ];
 
 const CAMPOS_ORDEN_COMPRA: readonly [string, string][] = [
@@ -276,6 +290,10 @@ export function describirCambio(
         ([clave, etiqueta]) =>
           `${etiqueta}: ${textoEmpresa(campo(anterior, clave))} → ${textoEmpresa(campo(nuevo, clave))}`,
       );
+    case 'aprobar_descuento_proforma':
+      return creacion(CAMPOS_APROBACION_DESCUENTO, nuevo);
+    case 'configurar_ventas':
+      return edicion(CAMPOS_VENTAS, anterior, nuevo);
     case 'crear_orden_compra':
       return creacion(CAMPOS_ORDEN_COMPRA, nuevo);
     case 'editar_orden_compra':
