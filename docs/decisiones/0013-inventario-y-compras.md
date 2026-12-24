@@ -90,3 +90,29 @@ Se agregó el rol base **Almacén** a cada empresa. Cada tarea suma sus permisos
 - **Quién:** Administrador, Encargado y Almacén reciben; solo Administrador y Encargado ven
   costos (a los demás la API no se los envía). Todos ven la lista de recepciones.
 - **Pendiente para 4f:** consultar el stock por almacén y lote, y el kardex en pantalla.
+
+## 4d (parte 1) — Ajustes de stock
+
+La 4d se divide en dos: primero los ajustes y luego las transferencias entre almacenes.
+
+- **Número:** AJ-00000001, correlativo por empresa. Fecha: el día de Lima en que se registra.
+- **Tipos:** Inventario inicial y Entrada suman; Salida y Merma restan. Cada ajuste es de un
+  tipo, en un almacén activo, con motivo obligatorio. En el kardex quedan como
+  `inventario_inicial`, `ajuste_entrada`, `ajuste_salida` y `merma`.
+- **Cantidades:** en la unidad del producto (la que muestra el stock), sin convertir.
+- **Entradas:** por producto, uno o varios lotes con cantidad, código y vencimiento opcional.
+  En un lote que ya existe, el vencimiento vacío conserva el suyo; si se escribe, debe ser el
+  mismo. El costo (soles por unidad del producto) es opcional: vacío, entra al costo promedio
+  actual; si el producto todavía no tiene costo, se pide. Solo quien ve costos puede escribirlo.
+- **Salidas y merma:** salen al costo promedio y no lo cambian (ejemplo 1: 8 kg a S/ 23.0417
+  son S/ 184.33). La persona escribe cuánto sale y la pantalla propone los lotes: primero el
+  que entró primero a ese almacén, sin lotes vencidos (ejemplo 2: 12 kg → A 10 y B 2). Se puede
+  cambiar lo que sale de cada lote, también elegir un lote vencido (solo sale por ajuste).
+- **Stock nunca negativo:** la API revisa cada lote con la fila bloqueada, sumando las líneas
+  del mismo ajuste: "Línea 1: solo hay 13 kg del lote B de P-00001 en Almacén principal"
+  (ejemplo 3). Dos salidas de 8 kg a la vez con 13 kg: pasa una sola.
+- **Repetir el envío** no duplica el ajuste (identificador de solicitud y bloqueo por solicitud).
+- **No se anulan:** un ajuste no se edita ni se borra; un error se corrige con otro ajuste del
+  tipo contrario. Así el kardex cuenta lo que pasó.
+- **Quién:** Administrador, Encargado y Almacén ajustan; todos ven la lista. Los costos solo los
+  ven Administrador y Encargado. Cada ajuste queda en la auditoría.

@@ -1,6 +1,11 @@
 'use server';
 
 import {
+  ajusteSchema,
+  consultaLotesDisponiblesSchema,
+  datosAjusteSchema,
+  respuestaLotesDisponiblesSchema,
+  type RespuestaLotesDisponibles,
   IMPORTACION_TAMANO_MAXIMO,
   LOGO_TAMANO_MAXIMO,
   TIPOS_IMPORTACION,
@@ -838,4 +843,34 @@ export async function anularRecepcion(
     cuerpo: validacion.data,
   });
   return resultadoRecepcion(respuesta, 'Recepción anulada: {numero}');
+}
+
+export interface EstadoAjuste extends EstadoAccion {
+  ajusteId?: string;
+}
+
+export async function crearAjuste(datos: unknown): Promise<EstadoAjuste> {
+  const validacion = datosAjusteSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi('/ajustes', { metodo: 'POST', cuerpo: validacion.data });
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 201) return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  const ajuste = ajusteSchema.parse(respuesta.cuerpo);
+  revalidatePath('/ajustes', 'layout');
+  return { tipo: 'exito', mensaje: `Ajuste registrado: ${ajuste.numero}`, ajusteId: ajuste.id };
+}
+
+/** Lotes con stock de un producto en un almacén, para elegir de cuáles sacar. */
+export async function pedirLotesDisponibles(
+  datos: unknown,
+): Promise<{ tipo: 'error'; mensaje: string } | ({ tipo: 'exito' } & RespuestaLotesDisponibles)> {
+  const validacion = consultaLotesDisponiblesSchema.safeParse(datos);
+  if (!validacion.success)
+    return { tipo: 'error', mensaje: errorDeValidacion(validacion.error).mensaje };
+  const respuesta = await llamarApi(
+    `/ajustes/lotes?${new URLSearchParams(validacion.data).toString()}`,
+  );
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 200) return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  return { tipo: 'exito', ...respuestaLotesDisponiblesSchema.parse(respuesta.cuerpo) };
 }

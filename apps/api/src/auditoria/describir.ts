@@ -103,6 +103,14 @@ const CAMPOS_RECEPCION: readonly [string, string][] = [
   ['costoTotal', 'Costo total'],
 ];
 
+const CAMPOS_AJUSTE: readonly [string, string][] = [
+  ['tipo', 'Tipo'],
+  ['almacen', 'Almacén'],
+  ['motivo', 'Motivo'],
+  ['lineas', 'Productos'],
+  ['costoTotal', 'Costo total'],
+];
+
 /** Texto de un campo de la empresa; null o vacío se muestra como "(vacío)". */
 function textoEmpresa(valor: unknown): string {
   return typeof valor === 'string' && valor ? valor : '(vacío)';
@@ -237,6 +245,8 @@ export function describirCambio(
       return edicion(CAMPOS_ORDEN_COMPRA, anterior, nuevo);
     case 'registrar_recepcion':
       return creacion(CAMPOS_RECEPCION, nuevo);
+    case 'registrar_ajuste':
+      return creacion(CAMPOS_AJUSTE, nuevo);
     case 'anular_recepcion':
     case 'cambiar_estado_orden_compra':
     case 'cambiar_estado_proforma': {

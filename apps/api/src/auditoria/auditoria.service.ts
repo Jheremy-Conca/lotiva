@@ -4,6 +4,9 @@ import {
   inicioDelDiaEnLima,
   numeroOrdenCompra,
   numeroRecepcion,
+  numeroAjuste,
+  ETIQUETAS_TIPOS_AJUSTE,
+  type TipoAjuste,
   numeroProforma,
   type FiltroAuditoria,
   type RespuestaAuditoria,
@@ -132,7 +135,18 @@ export class AuditoriaService {
             select: { id: true, correlativo: true, proveedorNombre: true },
           })
         : [];
+      const idsAjustes = filas.filter((f) => f.entidad === 'ajuste').map((f) => f.entidadId);
+      const ajustes = idsAjustes.length
+        ? await tx.ajuste.findMany({
+            where: { empresaId: contexto.empresaId, id: { in: [...new Set(idsAjustes)] } },
+            select: { id: true, correlativo: true, tipo: true },
+          })
+        : [];
       const otros = new Map([
+        ...ajustes.map((a): [string, string] => [
+          a.id,
+          `${numeroAjuste(a.correlativo)} ${ETIQUETAS_TIPOS_AJUSTE[a.tipo as TipoAjuste]}`,
+        ]),
         ...recepciones.map((r): [string, string] => [
           r.id,
           `${numeroRecepcion(r.correlativo)} ${r.proveedorNombre}`,
@@ -176,7 +190,8 @@ export class AuditoriaService {
                         : fila.entidad === 'almacen' ||
                             fila.entidad === 'proveedor' ||
                             fila.entidad === 'orden_compra' ||
-                            fila.entidad === 'recepcion'
+                            fila.entidad === 'recepcion' ||
+                            fila.entidad === 'ajuste'
                           ? otros.get(fila.entidadId)
                           : undefined) ?? null,
           detalle: describirCambio(
