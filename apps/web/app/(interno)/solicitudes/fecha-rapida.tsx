@@ -27,7 +27,7 @@ export function FechaRapida({
 }) {
   const hoy = diaEnLima(new Date());
   return (
-    <div className="grid gap-2">
+    <div className="grid content-start gap-2">
       <Label htmlFor={id}>Fecha de la próxima acción</Label>
       <Input
         id={id}

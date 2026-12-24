@@ -149,7 +149,7 @@ export function NuevaSolicitud({
               }}
             />
           )}
-          <div className="grid gap-2 md:row-span-2">
+          <div className="grid content-start gap-2 md:row-span-2">
             <Label htmlFor={`${id}-mensaje`}>Qué pidió</Label>
             <Textarea
               id={`${id}-mensaje`}
@@ -163,7 +163,7 @@ export function NuevaSolicitud({
               }}
             />
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid items-start gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
               <Label htmlFor={`${id}-accion`}>Próxima acción</Label>
               <Input
