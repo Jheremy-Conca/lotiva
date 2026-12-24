@@ -174,3 +174,24 @@ La 4f se divide en dos: primero el stock y los lotes; luego el kardex.
   Encargado. Paginados en la API (50 por página).
 - **Menú:** en el menú, "Stock" y "Lotes y vencimientos" quedan junto a los ajustes, las
   transferencias y el fraccionamiento.
+
+## 4f (parte 2) — Kardex
+
+- **Producto:** el kardex es de un producto, que se elige con el buscador. También se llega
+  desde el código del producto en **Stock**, o desde un lote en **Lotes y vencimientos** (ya
+  filtrado por ese lote y almacén).
+- **Orden:** lo más reciente primero (por el orden en que ocurrieron los movimientos), 50 por
+  página, paginado en la API.
+- **Datos de cada movimiento:**
+  - fecha (hora de Lima), tipo y motivo;
+  - documento que lo originó, con enlace;
+  - almacén, lote y cantidad (+ entra, − sale);
+  - saldo del lote en ese almacén y saldo total del producto;
+  - usuario.
+- **Costos:** quien tiene `inventario.costos` ve también el costo unitario, el total y el
+  promedio que quedó. Los demás ven cantidades y saldos, sin costos.
+- **Filtros:** almacén, lote (código exacto), tipo de movimiento y rango de fechas (días de
+  Lima, incluidos).
+- **Saldos:** se muestran los que guardó cada movimiento al registrarse; no se recalculan.
+- **Tipos de movimiento:** los tipos viven ahora en `@lotiva/shared`, con sus nombres para
+  mostrar. La API los toma de ahí.

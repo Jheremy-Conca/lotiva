@@ -1,4 +1,5 @@
 import { ConflictException } from '@nestjs/common';
+import type { TipoMovimiento } from '@lotiva/shared';
 import {
   compararCantidades,
   costoSalida,
@@ -20,16 +21,7 @@ import type { ContextoSesion, Transaccion } from '../base-datos/base-datos.servi
  */
 
 /** Tipos de movimiento del kardex. La base solo acepta estos. */
-export type TipoMovimiento =
-  | 'ingreso_compra'
-  | 'anulacion_compra'
-  | 'inventario_inicial'
-  | 'ajuste_entrada'
-  | 'ajuste_salida'
-  | 'merma'
-  | 'transferencia_salida'
-  | 'transferencia_entrada'
-  | 'fraccionamiento_merma';
+export type { TipoMovimiento };
 
 /** Cómo afecta el movimiento al costo promedio del producto. */
 export type EfectoCosto =
