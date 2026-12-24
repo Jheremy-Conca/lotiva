@@ -3,23 +3,15 @@
 import {
   ETIQUETAS_TIPOS_AJUSTE,
   TIPOS_AJUSTE,
-  compararCantidades,
   datosAjusteSchema,
   diaEnLima,
   esEntrada,
-  estaVencido,
-  formatearCantidad,
-  normalizarCantidad,
-  ordenarPorIngreso,
-  proponerLotes,
-  sumarCantidades,
   type Almacen,
-  type LoteDisponible,
   type ProductoResumen,
   type TipoAjuste,
   type Unidad,
 } from '@lotiva/shared';
-import { ClipboardPen, LoaderCircle, Plus, Trash2 } from 'lucide-react';
+import { ClipboardPen, Plus, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
 import { toast } from 'sonner';
@@ -32,7 +24,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -46,6 +37,7 @@ import {
 import { crearAjuste, pedirLotesDisponibles, buscarProductosParaProforma } from '../../acciones';
 import { Aviso, Campo, Seccion } from '../../componentes/ui';
 import { Buscador } from '../proformas/buscador';
+import { LotesSalida, proponerSalida, salidas, type BloqueSalida } from './lotes-salida';
 
 /** Un lote que entra: cantidad, código, vencimiento y costo (si se ven costos). */
 interface FilaEntrada {
@@ -56,24 +48,10 @@ interface FilaEntrada {
   costo: string;
 }
 
-interface Bloque {
-  /** Solo para la pantalla. */
-  clave: string;
-  productoId: string;
-  codigo: string;
-  nombre: string;
-  unidad: Unidad;
+interface Bloque extends BloqueSalida {
   /** Entradas: uno o varios lotes. */
   filas: FilaEntrada[];
-  /** Salidas: lo que se quiere sacar y cuánto de cada lote. */
-  total: string;
-  lotes: LoteDisponible[] | null;
-  errorLotes: string | null;
-  sacar: Record<string, string>;
 }
-
-const CANTIDAD = /^\d{1,12}(\.\d{1,6})?$/;
-const esCantidad = (valor: string) => CANTIDAD.test(normalizarCantidad(valor));
 
 const filaVacia = (): FilaEntrada => ({
   clave: crypto.randomUUID(),
@@ -82,13 +60,6 @@ const filaVacia = (): FilaEntrada => ({
   vencimiento: '',
   costo: '',
 });
-
-/** Lo que se saca de cada lote, sin filas vacías ni en cero. */
-function salidas(bloque: Bloque): { lote: string; cantidad: string }[] {
-  return ordenarPorIngreso(bloque.lotes ?? [])
-    .map((l) => ({ lote: l.lote, cantidad: normalizarCantidad(bloque.sacar[l.lote] ?? '') }))
-    .filter((s) => s.cantidad !== '' && !/^0*\.?0*$/.test(s.cantidad));
-}
 
 /**
  * Nuevo ajuste de stock. Entradas (inventario inicial o entrada): por producto, uno o
@@ -162,17 +133,6 @@ export function FormularioAjuste({
       },
     ]);
     if (!entrada && almacenId) cargarLotes(clave, producto.id, almacenId);
-  };
-
-  const proponer = (bloque: Bloque, total: string) => {
-    const lotes = bloque.lotes ?? [];
-    if (!esCantidad(total)) return { ...bloque, total, sacar: {} };
-    const { lineas } = proponerLotes(lotes, normalizarCantidad(total), hoy);
-    return {
-      ...bloque,
-      total,
-      sacar: Object.fromEntries(lineas.map((l) => [l.lote, l.cantidad])),
-    };
   };
 
   const datos = () => ({
@@ -411,7 +371,7 @@ export function FormularioAjuste({
                   almacen={almacen?.nombre ?? ''}
                   numerar={(lote) => numeros.get(`${bloque.clave}:${lote}`) ?? null}
                   cambiarTotal={(total) => {
-                    cambiarBloque(bloque.clave, (b) => proponer(b, total));
+                    cambiarBloque(bloque.clave, (b) => proponerSalida(b, total, hoy));
                   }}
                   cambiarLote={(lote, cantidad) => {
                     cambiarBloque(bloque.clave, (b) => ({
@@ -576,111 +536,5 @@ function FilaLoteEntrada({
         <span />
       )}
     </fieldset>
-  );
-}
-
-function LotesSalida({
-  bloque,
-  hoy,
-  almacen,
-  numerar,
-  cambiarTotal,
-  cambiarLote,
-}: {
-  bloque: Bloque;
-  hoy: string;
-  almacen: string;
-  numerar: (lote: string) => number | null;
-  cambiarTotal: (total: string) => void;
-  cambiarLote: (lote: string, cantidad: string) => void;
-}) {
-  const id = `ajuste-${bloque.clave}`;
-  if (bloque.errorLotes) return <Aviso tipo="error">{bloque.errorLotes}</Aviso>;
-  if (bloque.lotes === null) {
-    return (
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <LoaderCircle className="size-4 animate-spin" /> Cargando lotes…
-      </p>
-    );
-  }
-  if (bloque.lotes.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        {bloque.codigo} no tiene stock en {almacen}. Quítalo para seguir.
-      </p>
-    );
-  }
-  const lotes = ordenarPorIngreso(bloque.lotes);
-  const disponible = lotes
-    .filter((l) => !estaVencido(l.vencimiento, hoy))
-    .reduce((suma, l) => sumarCantidades(suma, l.cantidad), '0');
-  const pide = esCantidad(bloque.total) ? normalizarCantidad(bloque.total) : null;
-  const faltante = pide !== null && compararCantidades(pide, disponible) > 0;
-  return (
-    <div className="grid gap-3">
-      <div className="grid max-w-xs gap-2">
-        <Label htmlFor={`${id}-total`}>Cantidad que sale ({bloque.unidad})</Label>
-        <Input
-          id={`${id}-total`}
-          inputMode="decimal"
-          className="text-right tabular-nums"
-          value={bloque.total}
-          onChange={(evento) => {
-            cambiarTotal(evento.target.value);
-          }}
-        />
-      </div>
-      {faltante && (
-        <p className="text-sm text-destructive">
-          Solo hay {formatearCantidad(disponible)} {bloque.unidad} sin vencer en {almacen}.
-        </p>
-      )}
-      <table className="w-full text-sm">
-        <caption className="sr-only">Lotes de {bloque.codigo}</caption>
-        <thead>
-          <tr className="text-left text-muted-foreground">
-            <th className="w-12 py-1 font-normal">Línea</th>
-            <th className="py-1 font-normal">Lote</th>
-            <th className="py-1 font-normal">Vence</th>
-            <th className="py-1 pr-4 text-right font-normal">Hay</th>
-            <th className="w-40 py-1 text-right font-normal">Sale</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lotes.map((lote) => {
-            const numero = numerar(lote.lote);
-            const vencido = estaVencido(lote.vencimiento, hoy);
-            return (
-              <tr key={lote.lote} className="border-t">
-                <td className="py-1 tabular-nums text-muted-foreground">{numero ?? ''}</td>
-                <td className="py-1 font-medium">{lote.lote}</td>
-                <td className="py-1 tabular-nums">
-                  {lote.vencimiento ? lote.vencimiento.split('-').reverse().join('/') : '—'}{' '}
-                  {vencido && (
-                    <Badge variant="outline" className="ml-1 text-destructive">
-                      Vencido
-                    </Badge>
-                  )}
-                </td>
-                <td className="py-1 pr-4 text-right tabular-nums">
-                  {formatearCantidad(lote.cantidad)} {bloque.unidad}
-                </td>
-                <td className="py-1">
-                  <Input
-                    aria-label={`Sale del lote ${lote.lote}`}
-                    inputMode="decimal"
-                    className="ml-auto w-36 text-right tabular-nums"
-                    value={bloque.sacar[lote.lote] ?? ''}
-                    onChange={(evento) => {
-                      cambiarLote(lote.lote, evento.target.value);
-                    }}
-                  />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
   );
 }

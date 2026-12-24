@@ -2,8 +2,10 @@
 
 import {
   ajusteSchema,
+  transferenciaSchema,
   consultaLotesDisponiblesSchema,
   datosAjusteSchema,
+  datosTransferenciaSchema,
   respuestaLotesDisponiblesSchema,
   type RespuestaLotesDisponibles,
   IMPORTACION_TAMANO_MAXIMO,
@@ -873,4 +875,26 @@ export async function pedirLotesDisponibles(
   if (respuesta.estado === 401) redirect('/iniciar-sesion');
   if (respuesta.estado !== 200) return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
   return { tipo: 'exito', ...respuestaLotesDisponiblesSchema.parse(respuesta.cuerpo) };
+}
+
+export interface EstadoTransferencia extends EstadoAccion {
+  transferenciaId?: string;
+}
+
+export async function crearTransferencia(datos: unknown): Promise<EstadoTransferencia> {
+  const validacion = datosTransferenciaSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi('/transferencias', {
+    metodo: 'POST',
+    cuerpo: validacion.data,
+  });
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 201) return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  const transferencia = transferenciaSchema.parse(respuesta.cuerpo);
+  revalidatePath('/transferencias', 'layout');
+  return {
+    tipo: 'exito',
+    mensaje: `Transferencia registrada: ${transferencia.numero}`,
+    transferenciaId: transferencia.id,
+  };
 }

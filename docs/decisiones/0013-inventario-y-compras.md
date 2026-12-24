@@ -116,3 +116,25 @@ La 4d se divide en dos: primero los ajustes y luego las transferencias entre alm
   tipo contrario. Así el kardex cuenta lo que pasó.
 - **Quién:** Administrador, Encargado y Almacén ajustan; todos ven la lista. Los costos solo los
   ven Administrador y Encargado. Cada ajuste queda en la auditoría.
+
+## 4d (parte 2) — Transferencias entre almacenes
+
+Son raras, así que se mantienen simples.
+
+- **Número:** TR-00000001, correlativo por empresa. Desde un almacén activo hacia otro almacén
+  activo distinto, con una nota opcional.
+- **Qué pasa:** por producto, la persona escribe cuánto pasa y la pantalla propone los lotes
+  del origen igual que en una salida (primero en entrar, sin vencidos); se puede cambiar. Cada
+  lote llega al destino con el mismo código y vencimiento. Un lote vencido también se puede
+  mover si se elige (por ejemplo, a un almacén de descarte).
+- **Kardex:** cada línea deja dos movimientos: `transferencia_salida` en el origen y
+  `transferencia_entrada` en el destino, al costo promedio. El costo promedio no cambia,
+  porque es por producto y no por almacén. En el destino, el lote cuenta como ingresado el día
+  de la transferencia para proponer qué sale primero.
+- **Stock nunca negativo:** igual que en los ajustes, con las filas bloqueadas. El stock de
+  los dos almacenes se bloquea siempre en el mismo orden, para que dos transferencias en
+  sentidos contrarios no se esperen una a la otra.
+- **Repetir el envío** no la duplica. **No se anulan:** un error se corrige con otra
+  transferencia de vuelta.
+- **Quién:** Administrador, Encargado y Almacén transfieren; todos ven la lista. No muestra
+  costos. Cada transferencia queda en la auditoría.
