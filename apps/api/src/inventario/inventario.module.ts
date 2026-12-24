@@ -3,6 +3,8 @@ import { AjustesController } from './ajustes.controller.js';
 import { AjustesService } from './ajustes.service.js';
 import { AlmacenesController } from './almacenes.controller.js';
 import { AlmacenesService } from './almacenes.service.js';
+import { ExistenciasController } from './existencias.controller.js';
+import { ExistenciasService } from './existencias.service.js';
 import { FraccionamientosController } from './fraccionamientos.controller.js';
 import { FraccionamientosService } from './fraccionamientos.service.js';
 import { TransferenciasController } from './transferencias.controller.js';
@@ -14,7 +16,14 @@ import { TransferenciasService } from './transferencias.service.js';
     AjustesController,
     TransferenciasController,
     FraccionamientosController,
+    ExistenciasController,
   ],
-  providers: [AlmacenesService, AjustesService, TransferenciasService, FraccionamientosService],
+  providers: [
+    AlmacenesService,
+    AjustesService,
+    TransferenciasService,
+    FraccionamientosService,
+    ExistenciasService,
+  ],
 })
 export class InventarioModule {}

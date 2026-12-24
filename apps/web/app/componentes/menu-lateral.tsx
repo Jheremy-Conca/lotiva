@@ -4,6 +4,7 @@ import type { Permiso, RespuestaSesion } from '@lotiva/shared';
 import {
   ArrowLeftRight,
   Building2,
+  CalendarClock,
   ChevronsUpDown,
   ClipboardPen,
   Contact,
@@ -18,6 +19,7 @@ import {
   ShoppingCart,
   Truck,
   Users,
+  Warehouse,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -67,6 +69,18 @@ const ENLACES: Enlace[] = [
     href: '/recepciones',
     texto: 'Recepciones',
     icono: PackageCheck,
+    permisos: ['inventario.ver'],
+  },
+  {
+    href: '/inventario',
+    texto: 'Stock',
+    icono: Warehouse,
+    permisos: ['inventario.ver'],
+  },
+  {
+    href: '/inventario/lotes',
+    texto: 'Lotes y vencimientos',
+    icono: CalendarClock,
     permisos: ['inventario.ver'],
   },
   {
@@ -155,7 +169,15 @@ export function MenuLateral({ sesion }: { sesion: RespuestaSesion }) {
             <nav aria-label="Menú principal">
               <SidebarMenu>
                 {enlaces.map((enlace) => {
-                  const activo = enlace.href === '/' ? ruta === '/' : ruta.startsWith(enlace.href);
+                  // Activo: el enlace más largo que contiene la ruta (/inventario/lotes no
+                  // marca también /inventario).
+                  const contiene = (href: string) =>
+                    href === '/' ? ruta === '/' : ruta === href || ruta.startsWith(`${href}/`);
+                  const activo =
+                    contiene(enlace.href) &&
+                    !enlaces.some(
+                      (otro) => otro.href.length > enlace.href.length && contiene(otro.href),
+                    );
                   return (
                     <SidebarMenuItem key={enlace.href}>
                       <SidebarMenuButton asChild isActive={activo}>
