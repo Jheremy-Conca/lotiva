@@ -28,7 +28,8 @@ export type TipoMovimiento =
   | 'ajuste_salida'
   | 'merma'
   | 'transferencia_salida'
-  | 'transferencia_entrada';
+  | 'transferencia_entrada'
+  | 'fraccionamiento_merma';
 
 /** Cómo afecta el movimiento al costo promedio del producto. */
 export type EfectoCosto =
@@ -73,7 +74,7 @@ export async function bloquearProductos(
 }
 
 /** Bloquea (y crea si falta) el stock de un lote en un almacén. */
-async function bloquearExistencia(
+export async function bloquearExistencia(
   tx: Transaccion,
   empresaId: string,
   almacenId: string,
@@ -124,6 +125,7 @@ export interface Movimiento {
   recepcionId?: string;
   ajusteId?: string;
   transferenciaId?: string;
+  fraccionamientoId?: string;
   motivo?: string;
   /** Mensaje si el lote no tiene stock suficiente, con lo que hay. */
   sinStock?: (disponible: string) => string;
@@ -203,6 +205,7 @@ export async function mover(
       recepcionId: movimiento.recepcionId ?? null,
       ajusteId: movimiento.ajusteId ?? null,
       transferenciaId: movimiento.transferenciaId ?? null,
+      fraccionamientoId: movimiento.fraccionamientoId ?? null,
       usuarioId: contexto.usuarioId,
       motivo: movimiento.motivo ?? null,
     },

@@ -6,6 +6,7 @@ import {
   numeroRecepcion,
   numeroAjuste,
   numeroTransferencia,
+  numeroFraccionamiento,
   ETIQUETAS_TIPOS_AJUSTE,
   type TipoAjuste,
   numeroProforma,
@@ -157,7 +158,23 @@ export class AuditoriaService {
             },
           })
         : [];
+      const idsFraccionamientos = filas
+        .filter((f) => f.entidad === 'fraccionamiento')
+        .map((f) => f.entidadId);
+      const fraccionamientos = idsFraccionamientos.length
+        ? await tx.fraccionamiento.findMany({
+            where: {
+              empresaId: contexto.empresaId,
+              id: { in: [...new Set(idsFraccionamientos)] },
+            },
+            select: { id: true, correlativo: true, codigo: true, descripcion: true },
+          })
+        : [];
       const otros = new Map([
+        ...fraccionamientos.map((f): [string, string] => [
+          f.id,
+          `${numeroFraccionamiento(f.correlativo)} ${f.codigo} ${f.descripcion}`,
+        ]),
         ...transferencias.map((t): [string, string] => [
           t.id,
           `${numeroTransferencia(t.correlativo)} ${t.origen.nombre} → ${t.destino.nombre}`,
@@ -211,7 +228,8 @@ export class AuditoriaService {
                             fila.entidad === 'orden_compra' ||
                             fila.entidad === 'recepcion' ||
                             fila.entidad === 'ajuste' ||
-                            fila.entidad === 'transferencia'
+                            fila.entidad === 'transferencia' ||
+                            fila.entidad === 'fraccionamiento'
                           ? otros.get(fila.entidadId)
                           : undefined) ?? null,
           detalle: describirCambio(

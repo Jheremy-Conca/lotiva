@@ -279,6 +279,7 @@ export {
   promedioPonderado,
   promedioTrasRetiro,
   restarCantidades,
+  multiplicarCantidad,
   sumarCantidades,
 } from './inventario.js';
 export {
@@ -374,3 +375,22 @@ export {
   type Transferencia,
   type TransferenciaResumen,
 } from './transferencias.js';
+export {
+  DIGITOS_NUMERO_FRACCIONAMIENTO,
+  FRACCIONAMIENTOS_POR_PAGINA,
+  LARGO_NOTA_FRACCIONAMIENTO,
+  MAXIMO_ENVASES,
+  NUMERO_FRACCIONAMIENTO_MAXIMO,
+  cuentasFraccionamiento,
+  datosFraccionamientoSchema,
+  filtroFraccionamientosSchema,
+  fraccionamientoResumenSchema,
+  fraccionamientoSchema,
+  numeroFraccionamiento,
+  respuestaFraccionamientosSchema,
+  type DatosFraccionamiento,
+  type FiltroFraccionamientos,
+  type Fraccionamiento,
+  type FraccionamientoResumen,
+  type RespuestaFraccionamientos,
+} from './fraccionamientos.js';

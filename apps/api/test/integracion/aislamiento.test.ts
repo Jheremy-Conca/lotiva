@@ -72,6 +72,7 @@ describe('conexión de la API', () => {
         'ajuste_lineas',
         'transferencias',
         'transferencia_lineas',
+        'fraccionamientos',
       ]) {
         const { rows } = await cliente.query<{ total: string }>(
           `SELECT count(*) AS total FROM lotiva.${tabla}`,
