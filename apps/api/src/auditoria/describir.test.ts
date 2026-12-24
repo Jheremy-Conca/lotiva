@@ -263,6 +263,25 @@ describe('órdenes de compra', () => {
     ]);
   });
 
+  it('describe una transferencia entre almacenes, con o sin nota', () => {
+    const nuevo = {
+      numero: 'TR-00000001',
+      origen: 'Almacén principal',
+      destino: 'Tienda',
+      nota: 'Para la tienda',
+      lineas: 'P-00001 Ácido ficticio: 8 kg, lote B (vence 31/03/2027)',
+    };
+    expect(describirCambio('registrar_transferencia', null, nuevo, ROLES)).toEqual([
+      'Desde: Almacén principal',
+      'Hacia: Tienda',
+      'Nota: Para la tienda',
+      'Productos: P-00001 Ácido ficticio: 8 kg, lote B (vence 31/03/2027)',
+    ]);
+    expect(
+      describirCambio('registrar_transferencia', null, { ...nuevo, nota: null }, ROLES),
+    ).not.toContainEqual(expect.stringMatching(/^Nota/));
+  });
+
   it('describe una recepción y su anulación', () => {
     expect(
       describirCambio(

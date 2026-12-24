@@ -26,7 +26,9 @@ export type TipoMovimiento =
   | 'inventario_inicial'
   | 'ajuste_entrada'
   | 'ajuste_salida'
-  | 'merma';
+  | 'merma'
+  | 'transferencia_salida'
+  | 'transferencia_entrada';
 
 /** Cómo afecta el movimiento al costo promedio del producto. */
 export type EfectoCosto =
@@ -35,7 +37,9 @@ export type EfectoCosto =
   /** Retira un ingreso anulado a su mismo costo: deshace su efecto en el promedio. */
   | 'retiro_ingreso'
   /** Sale al costo promedio: el promedio no cambia. */
-  | 'salida';
+  | 'salida'
+  /** Pasa de un almacén a otro al costo promedio: el promedio no cambia. */
+  | 'traslado';
 
 export interface CostoBloqueado {
   cantidad: string;
@@ -89,6 +93,23 @@ async function bloquearExistencia(
   return { id: fila.id, cantidad: normalizarCantidad(fila.cantidad) };
 }
 
+/**
+ * Bloquea el stock de varios lotes en orden (almacén y lote), antes de moverlos. Una
+ * operación que toca dos almacenes a la vez (una transferencia) lo necesita: si no, dos
+ * transferencias en sentidos contrarios podrían esperarse una a otra para siempre.
+ */
+export async function bloquearExistencias(
+  tx: Transaccion,
+  empresaId: string,
+  filas: readonly { almacenId: string; productoId: string; loteId: string }[],
+): Promise<void> {
+  const unicas = new Map(filas.map((f) => [`${f.almacenId}:${f.loteId}`, f]));
+  for (const clave of [...unicas.keys()].sort()) {
+    const fila = unicas.get(clave);
+    if (fila) await bloquearExistencia(tx, empresaId, fila.almacenId, fila.productoId, fila.loteId);
+  }
+}
+
 export interface Movimiento {
   tipo: TipoMovimiento;
   efecto: EfectoCosto;
@@ -102,6 +123,7 @@ export interface Movimiento {
   costoUnitario: string;
   recepcionId?: string;
   ajusteId?: string;
+  transferenciaId?: string;
   motivo?: string;
   /** Mensaje si el lote no tiene stock suficiente, con lo que hay. */
   sinStock?: (disponible: string) => string;
@@ -180,6 +202,7 @@ export async function mover(
       costoPromedio,
       recepcionId: movimiento.recepcionId ?? null,
       ajusteId: movimiento.ajusteId ?? null,
+      transferenciaId: movimiento.transferenciaId ?? null,
       usuarioId: contexto.usuarioId,
       motivo: movimiento.motivo ?? null,
     },
