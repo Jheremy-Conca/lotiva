@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { TipoMovimiento } from '@lotiva/shared';
 import {
   compararCantidades,
@@ -118,6 +118,7 @@ export interface Movimiento {
   ajusteId?: string;
   transferenciaId?: string;
   fraccionamientoId?: string;
+  despachoId?: string;
   motivo?: string;
   /** Mensaje si el lote no tiene stock suficiente, con lo que hay. */
   sinStock?: (disponible: string) => string;
@@ -198,6 +199,7 @@ export async function mover(
       ajusteId: movimiento.ajusteId ?? null,
       transferenciaId: movimiento.transferenciaId ?? null,
       fraccionamientoId: movimiento.fraccionamientoId ?? null,
+      despachoId: movimiento.despachoId ?? null,
       usuarioId: contexto.usuarioId,
       motivo: movimiento.motivo ?? null,
     },
@@ -208,6 +210,7 @@ export async function mover(
 
 /**
  * Busca o crea el lote de un producto. Devuelve su id y vencimiento ("AAAA-MM-DD" o null).
+ * Si la empresa pide vencimiento en todo ingreso (paso 5b), un lote sin vencimiento no entra.
  * Si dos operaciones lo crean a la vez, ambas reciben el mismo.
  */
 export async function obtenerLote(
@@ -226,5 +229,15 @@ export async function obtenerLote(
      WHERE empresa_id = ${empresaId}::uuid AND producto_id = ${productoId}::uuid
        AND codigo = ${codigo}`;
   if (!fila) throw new Error('No se pudo obtener el lote');
+  if (fila.vencimiento === null) {
+    const [empresa] = await tx.$queryRaw<{ obligatorio: boolean }[]>`
+      SELECT vencimiento_obligatorio AS obligatorio FROM lotiva.empresas
+       WHERE id = ${empresaId}::uuid`;
+    if (empresa?.obligatorio) {
+      throw new BadRequestException(
+        `Falta el vencimiento del lote ${codigo}: la empresa lo pide en todo ingreso de stock`,
+      );
+    }
+  }
   return fila;
 }

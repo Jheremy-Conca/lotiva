@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 const ESTILOS: Record<EstadoPedido, string> = {
   por_aprobar: 'border-primary/50 text-primary',
   aprobado: 'border-exito/50 text-exito',
+  despachado: 'border-exito bg-exito/10 text-exito',
   anulado: 'text-muted-foreground line-through',
 };
 

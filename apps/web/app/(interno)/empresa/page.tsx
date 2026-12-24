@@ -7,6 +7,7 @@ import { sesionDePagina } from '@/lib/sesion';
 import { Encabezado, Seccion, SinPermiso } from '../../componentes/marco';
 import { Aviso } from '../../componentes/ui';
 import { FormularioEmpresa, FormularioLogo } from './empresa-cliente';
+import { OpcionVencimiento } from './inventario-cliente';
 import { FormularioProformas, ProximoNumero } from './proformas-cliente';
 
 export default async function Empresa() {
@@ -97,6 +98,18 @@ export default async function Empresa() {
               </dl>
             )}
           </>
+        )}
+      </Seccion>
+      <Seccion titulo="Inventario">
+        {puedeEditar ? (
+          <OpcionVencimiento obligatorio={empresa.vencimientoObligatorio} />
+        ) : (
+          <p className="text-sm">
+            Lote y vencimiento:{' '}
+            {empresa.vencimientoObligatorio
+              ? 'obligatorios en todo ingreso'
+              : 'vencimiento opcional'}
+          </p>
         )}
       </Seccion>
       <Seccion titulo="Almacenes" descripcion="Lugares donde la empresa guarda su stock.">

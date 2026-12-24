@@ -1,23 +1,24 @@
 # Plan de Lotiva
 
-Revisión del 24/12/2026: código en `main` (PR 1 a 29), `docs/decisiones/` (0001 a 0014) y el
-paso 5a. Se actualiza al terminar cada etapa.
+Revisión del 24/12/2026: código en `main` (PR 1 a 31), `docs/decisiones/` (0001 a 0014) y el
+paso 5b terminado. Se actualiza al terminar cada etapa.
 
 ## 1. Estado de los módulos
 
-| Módulo                        | Estado                | Qué hay                                                                                                                                                                           |
-| ----------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Base                          | Funciona              | Monorepo, CI, login, invitaciones, usuarios, roles y permisos editables, auditoría, datos y logo de la empresa                                                                    |
-| Clientes                      | Funciona              | RUC o DNI, contactos, vendedor asignado, importación desde Excel                                                                                                                  |
-| Productos                     | Funciona              | Unidades, presentaciones, categorías, código automático, precio de lista, importación desde Excel                                                                                 |
-| Proformas                     | Funciona              | Crear, editar, emitir sin aprobación, anular, PDF, precio de referencia por cliente                                                                                               |
-| Inventario y compras          | Funciona (confirmado) | Almacenes, proveedores, órdenes de compra, recepciones con lote y vencimiento, ajustes, transferencias, fraccionamiento, stock, lotes por vencer, kardex, costo promedio en soles |
-| Pedidos (5a)                  | A medias              | API, reserva de stock y pruebas listas; pantallas escritas; falta la prueba de navegador y el PR. No está en `main`                                                               |
-| Worker                        | A medias              | Solo se conecta a pg-boss; todavía no procesa tareas                                                                                                                              |
-| Despacho, comprobantes, guías | Faltan                | Plan aprobado (5b a 5f)                                                                                                                                                           |
-| Alta de empresas              | Falta                 | Hoy las empresas se crean por script                                                                                                                                              |
-| Producción                    | Falta                 | Sin Sentry, sin despliegue en Render, sin backups probados                                                                                                                        |
-| Agente de WhatsApp            | Falta                 | No desarrollar todavía                                                                                                                                                            |
+| Módulo               | Estado                | Qué hay                                                                                                                                                                           |
+| -------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base                 | Funciona              | Monorepo, CI, login, invitaciones, usuarios, roles y permisos editables, auditoría, datos y logo de la empresa                                                                    |
+| Clientes             | Funciona              | RUC o DNI, contactos, vendedor asignado, importación desde Excel                                                                                                                  |
+| Productos            | Funciona              | Unidades, presentaciones, categorías, código automático, precio de lista, importación desde Excel                                                                                 |
+| Proformas            | Funciona              | Crear, editar, emitir sin aprobación, anular, PDF, precio de referencia por cliente                                                                                               |
+| Inventario y compras | Funciona (confirmado) | Almacenes, proveedores, órdenes de compra, recepciones con lote y vencimiento, ajustes, transferencias, fraccionamiento, stock, lotes por vencer, kardex, costo promedio en soles |
+| Pedidos (5a)         | Funciona              | Crear desde la proforma, aprobar (reserva stock) y anular con motivo. En `main`; falta que el usuario lo confirme a mano                                                          |
+| Despacho (5b)        | Funciona (confirmado) | En dos pasos (preparado y despachado); por lotes, primero el que vence antes; parcial; lote vencido no sale; kardex; opción de vencimiento obligatorio. En `main` (PR 31)         |
+| Worker               | A medias              | Solo se conecta a pg-boss; todavía no procesa tareas                                                                                                                              |
+| Comprobantes, guías  | Faltan                | Plan aprobado (5c a 5g)                                                                                                                                                           |
+| Alta de empresas     | Falta                 | Hoy las empresas se crean por script                                                                                                                                              |
+| Producción           | Falta                 | Sin Sentry, sin despliegue en Render, sin backups probados                                                                                                                        |
+| Agente de WhatsApp   | Falta                 | No desarrollar todavía                                                                                                                                                            |
 
 ## 2. Comparación con la base pedida
 
@@ -28,7 +29,7 @@ paso 5a. Se actualiza al terminar cada etapa.
 | Notas de crédito  | Nada                                                      | Anular o corregir; la devolución vuelve al lote                         |
 | Notas de venta    | Nada                                                      | Decidir si se usan (ver preguntas)                                      |
 | Guías de remisión | Nada                                                      | Desde el despacho, con los datos del traslado                           |
-| Inventario        | Completo; reserva por pedido en local                     | Salida por despacho (5b)                                                |
+| Inventario        | Completo; reserva por pedido y salida por despacho        | Nada pedido por ahora                                                   |
 | Compras           | Órdenes, recepción parcial, anulación, compras en dólares | Nada pedido por ahora                                                   |
 | Productos         | Completo                                                  | Etiquetas (pendiente de definir)                                        |
 | Clientes          | Completo                                                  | Condiciones de crédito, si se usan                                      |
@@ -49,10 +50,13 @@ Toda etapa termina cuando, además de lo propio:
 
 1. **5a Pedidos.** Crear desde la proforma, aprobar (reserva stock) y anular con motivo.
    Terminada: el ejemplo 3 pasa en pruebas y en pantalla; PR abierto con pasos para probarlo.
-2. **5b Despacho.** Sale lo reservado; propone primero el lote que vence antes, editable;
-   permite despacho parcial. Lote y vencimiento obligatorios como opción de la empresa.
+2. **5b Despacho.** En dos pasos: preparado (lotes elegidos, sigue reservado, se corrige o se
+   anula) y despachado (sale del stock, va al kardex). Propone primero el lote que vence antes,
+   editable; permite despacho parcial. Lote y vencimiento obligatorios como opción de la empresa.
    Terminada: pasa el ejemplo 4; un lote vencido no sale; dos despachos a la vez no dejan
    stock negativo; cada salida aparece en el kardex.
+   Estado: terminada (PR 31, decisión 0014, sección 5b). El usuario la probó a mano el
+   24/12/2026 con el ejemplo 4 y confirmó que funciona.
 3. **Ventas rápidas y seguimiento.**
    - Bandeja por vendedor: por cotizar, enviadas, por seguir, ganadas y perdidas con motivo.
    - Registrar una solicitud en segundos, con próxima acción y fecha.
@@ -68,11 +72,15 @@ Toda etapa termina cuando, además de lo propio:
    personales, backup con restauración probada.
    Terminada: el usuario prueba desde su navegador sin instalar nada; una restauración real
    funcionó.
-5. **5c Series.** Obligatorias, un solo local, configurables por empresa.
+5. **5c Series.** Obligatorias, un solo local, configurables por empresa. Ya no la bloquea el
+   contador. Valores iniciales de prueba, desde el número 1: factura F100, boleta B100, nota de
+   crédito de factura FC01, nota de crédito de boleta BC01, guía T100.
    Terminada: no se emite sin serie; la numeración es única por empresa y serie.
 6. **Elegir el PSE.** Lo contrata la empresa; hay un candidato, sin decidir.
    Terminada: proveedor elegido y credenciales del ambiente de pruebas listas.
-7. **5d Factura y boleta.** Desde el pedido; contado por defecto o crédito a 15 o 30 días
+7. **5d Factura y boleta.** Una por entrega, desde el despacho preparado (antes de que salga
+   la mercadería), en la moneda de la venta (soles o dólares), con IGV normal; contado por
+   defecto o crédito a 15 o 30 días
    (más de 30 pide aprobación); PDF. Nota de venta: PDF interno del pedido, sin valor tributario.
    Terminada: pasan los ejemplos 1 y 2; la numeración no salta ni se repite; guarda copia de
    cliente, precios e IGV; no da crédito nuevo sobre el límite ni con deuda vencida.
@@ -97,30 +105,31 @@ Toda etapa termina cuando, además de lo propio:
 
 Van como configuración de la empresa, nunca fijas en el código; otra empresa puede tener otras.
 
-| Regla                                                                            | Dónde se aplica           |
-| -------------------------------------------------------------------------------- | ------------------------- |
-| Todos los productos con lote y vencimiento                                       | 5b (opción de la empresa) |
-| Proformas en dólares, precios sin IGV e IGV aparte                               | Ya existe                 |
-| Contado por defecto; crédito a 15 o 30 días; más de 30 pide aprobación           | 5d                        |
-| Límite de crédito por cliente; deuda vencida bloquea crédito nuevo               | 5d y cuentas por cobrar   |
-| Descuento y anulación por el vendedor, con motivo y auditoría; tope configurable | Ventas rápidas            |
-| Nota de venta: documento interno del pedido                                      | 5d                        |
+| Regla                                                                            | Dónde se aplica          |
+| -------------------------------------------------------------------------------- | ------------------------ |
+| Todos los productos con lote y vencimiento                                       | 5b: Empresa → Inventario |
+| Proformas en dólares, precios sin IGV e IGV aparte                               | Ya existe                |
+| Contado por defecto; crédito a 15 o 30 días; más de 30 pide aprobación           | 5d                       |
+| Límite de crédito por cliente; deuda vencida bloquea crédito nuevo               | 5d y cuentas por cobrar  |
+| Descuento y anulación por el vendedor, con motivo y auditoría; tope configurable | Ventas rápidas           |
+| Nota de venta: documento interno del pedido                                      | 5d                       |
 
-Pendiente del contador, bloquea desde la 5c: series, detracción, percepción e insumos
-fiscalizados.
+La empresa indica que vende con IGV normal y sin detracción, percepción, exonerados, inafectos
+ni insumos fiscalizados. El contador lo confirma antes de producción; ya no bloquea la 5c.
 
 ## 5. Respuestas provisionales (por confirmar)
 
 | Tema                                            | Provisional                                 | Se aplica en |
 | ----------------------------------------------- | ------------------------------------------- | ------------ |
-| Qué se factura                                  | Lo despachado: una factura por despacho     | 5d           |
 | Factura antes de despachar, con pago adelantado | Por confirmar; no se programa todavía       | 5d           |
-| Moneda de la factura                            | La misma de la proforma                     | 5d           |
 | Impresión                                       | A4                                          | 5d y 5g      |
 | Unidades y presentaciones                       | Las que ya existen                          | —            |
 | Quién aprueba y despacha                        | Encargado aprueba pedidos; Almacén despacha | 5a y 5b      |
 
-Con el contador: series, detracción, percepción, insumos fiscalizados, tasa y redondeo del IGV.
+Confirmado por el usuario (decisión 0014): una factura por entrega, desde el despacho preparado,
+en la moneda de la venta; IGV normal; series iniciales de prueba. Con el contador, antes de
+producción: que no hay detracción, percepción, exonerados, inafectos ni insumos fiscalizados,
+y la tasa y el redondeo del IGV.
 
 ## 6. Ideas a futuro (no programar todavía)
 

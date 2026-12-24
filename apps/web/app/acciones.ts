@@ -9,6 +9,12 @@ import {
   datosFraccionamientoSchema,
   fraccionamientoSchema,
   anulacionPedidoSchema,
+  datosDespachoSchema,
+  anulacionDespachoSchema,
+  correccionDespachoSchema,
+  despachoSchema,
+  opcionesInventarioSchema,
+  datosEmpresaSchema,
   datosPedidoSchema,
   pedidoSchema,
   respuestaLotesDisponiblesSchema,
@@ -989,4 +995,92 @@ export async function anularPedido(pedidoId: string, datos: unknown): Promise<Es
   const validacion = anulacionPedidoSchema.safeParse(datos);
   if (!validacion.success) return errorDeValidacion(validacion.error);
   return cambiarEstadoPedido(pedidoId, 'anular', validacion.data, 'Pedido anulado: {numero}');
+}
+
+// Despachos (paso 5b): preparar, corregir, anular y despachar ---------------------------
+
+export interface EstadoDespacho extends EstadoAccion {
+  despachoId?: string;
+}
+
+const ID_DESPACHO = /^[0-9a-f-]{36}$/i;
+
+function resultadoDespacho(
+  respuesta: RespuestaApi,
+  esperado: number,
+  exito: string,
+): EstadoDespacho {
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== esperado) {
+    return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  }
+  const despacho = despachoSchema.parse(respuesta.cuerpo);
+  revalidatePath('/pedidos', 'layout');
+  revalidatePath('/despachos', 'layout');
+  revalidatePath('/inventario', 'layout');
+  return {
+    tipo: 'exito',
+    mensaje: exito.replace('{numero}', despacho.numero),
+    despachoId: despacho.id,
+  };
+}
+
+/** Paso 1: guarda lotes y cantidades. No sale del stock; sigue reservado. */
+export async function prepararDespacho(datos: unknown): Promise<EstadoDespacho> {
+  const validacion = datosDespachoSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi('/despachos', { metodo: 'POST', cuerpo: validacion.data });
+  return resultadoDespacho(respuesta, 201, 'Despacho preparado: {numero}');
+}
+
+export async function corregirDespacho(
+  despachoId: string,
+  datos: unknown,
+): Promise<EstadoDespacho> {
+  if (!ID_DESPACHO.test(despachoId)) return { tipo: 'error', mensaje: 'Despacho no válido' };
+  const validacion = correccionDespachoSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/despachos/${despachoId}`, {
+    metodo: 'PUT',
+    cuerpo: validacion.data,
+  });
+  return resultadoDespacho(respuesta, 200, 'Despacho corregido: {numero}');
+}
+
+export async function anularDespacho(despachoId: string, datos: unknown): Promise<EstadoDespacho> {
+  if (!ID_DESPACHO.test(despachoId)) return { tipo: 'error', mensaje: 'Despacho no válido' };
+  const validacion = anulacionDespachoSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/despachos/${despachoId}/anular`, {
+    metodo: 'POST',
+    cuerpo: validacion.data,
+  });
+  return resultadoDespacho(respuesta, 200, 'Despacho anulado: {numero}');
+}
+
+/** Paso 2: sale del stock y queda en el kardex. */
+export async function despacharDespacho(despachoId: string): Promise<EstadoDespacho> {
+  if (!ID_DESPACHO.test(despachoId)) return { tipo: 'error', mensaje: 'Despacho no válido' };
+  const respuesta = await llamarApi(`/despachos/${despachoId}/despachar`, { metodo: 'POST' });
+  return resultadoDespacho(respuesta, 200, 'Despachado: {numero}. Salió del almacén.');
+}
+
+/** Opción de la empresa: todo ingreso de stock pide vencimiento. */
+export async function cambiarOpcionesInventario(datos: unknown): Promise<EstadoAccion> {
+  const validacion = opcionesInventarioSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi('/empresa/inventario', {
+    metodo: 'PUT',
+    cuerpo: validacion.data,
+  });
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 200) return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  const { vencimientoObligatorio } = datosEmpresaSchema.parse(respuesta.cuerpo);
+  revalidatePath('/empresa');
+  return {
+    tipo: 'exito',
+    mensaje: vencimientoObligatorio
+      ? 'Desde ahora, todo ingreso de stock pide vencimiento'
+      : 'El vencimiento vuelve a ser opcional',
+  };
 }

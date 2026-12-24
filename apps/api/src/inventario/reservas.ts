@@ -5,13 +5,14 @@ import {
   disponibleParaReservar,
   formatearCantidad,
   normalizarCantidad,
+  restarCantidades,
   sumarPorProducto,
 } from '@lotiva/shared';
 import type { Transaccion } from '../base-datos/base-datos.service.js';
 
 /**
  * Reservas de stock (paso 5a). Un pedido aprobado reserva lo que piden sus líneas en su
- * almacén. Lo que se puede reservar es el stock no vencido (un lote vencido no sale por
+ * almacén, menos lo que ya salió por despacho (paso 5b). Lo que se puede reservar es el stock no vencido (un lote vencido no sale por
  * despacho) menos lo que ya reservan otros pedidos aprobados.
  *
  * Quien llama ya bloqueó los productos (`bloquearProductos`): así dos aprobaciones, o una
@@ -31,7 +32,12 @@ export async function disponibilidad(
 ): Promise<Map<string, Disponibilidad>> {
   const ids = [...new Set(productoIds)];
   const hoy = new Date(`${diaEnLima(new Date())}T00:00:00Z`);
-  const [stock, reservas] = await Promise.all([
+  const pedidosQueReservan = {
+    almacenId,
+    estado: 'aprobado',
+    ...(opciones.sinPedido ? { id: { not: opciones.sinPedido } } : {}),
+  };
+  const [stock, reservas, despachadas] = await Promise.all([
     tx.existencia.groupBy({
       by: ['productoId'],
       where: {
@@ -43,13 +49,16 @@ export async function disponibilidad(
     }),
     tx.pedidoLinea.groupBy({
       by: ['productoId'],
+      where: { productoId: { in: ids }, pedido: pedidosQueReservan },
+      _sum: { cantidad: true },
+    }),
+    // Lo que ya salió por despacho de esos pedidos deja de estar reservado (paso 5b). Lo
+    // preparado sigue reservado: todavía está en el almacén.
+    tx.despachoLinea.groupBy({
+      by: ['productoId'],
       where: {
         productoId: { in: ids },
-        pedido: {
-          almacenId,
-          estado: 'aprobado',
-          ...(opciones.sinPedido ? { id: { not: opciones.sinPedido } } : {}),
-        },
+        despacho: { estado: 'despachado', pedido: pedidosQueReservan },
       },
       _sum: { cantidad: true },
     }),
@@ -57,7 +66,15 @@ export async function disponibilidad(
   const texto = (valor: { toFixed(): string } | null | undefined) =>
     valor ? normalizarCantidad(valor.toFixed()) : '0';
   const stockPorProducto = new Map(stock.map((s) => [s.productoId, texto(s._sum.cantidad)]));
-  const reservadoPorProducto = new Map(reservas.map((r) => [r.productoId, texto(r._sum.cantidad)]));
+  const despachadoPorProducto = new Map(
+    despachadas.map((d) => [d.productoId, texto(d._sum.cantidad)]),
+  );
+  const reservadoPorProducto = new Map(
+    reservas.map((r) => [
+      r.productoId,
+      restarCantidades(texto(r._sum.cantidad), despachadoPorProducto.get(r.productoId) ?? '0'),
+    ]),
+  );
   return new Map(
     ids.map((id) => {
       const stockVigente = stockPorProducto.get(id) ?? '0';

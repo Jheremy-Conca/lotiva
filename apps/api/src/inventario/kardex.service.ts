@@ -3,6 +3,7 @@ import {
   MOVIMIENTOS_POR_PAGINA,
   normalizarCantidad,
   numeroAjuste,
+  numeroDespacho,
   numeroFraccionamiento,
   numeroRecepcion,
   numeroTransferencia,
@@ -64,6 +65,7 @@ export class KardexService {
             ajuste: { select: { id: true, correlativo: true } },
             transferencia: { select: { id: true, correlativo: true } },
             fraccionamiento: { select: { id: true, correlativo: true } },
+            despacho: { select: { id: true, correlativo: true } },
           },
           orderBy: { secuencia: 'desc' },
           skip: (filtro.pagina - 1) * MOVIMIENTOS_POR_PAGINA,
@@ -114,6 +116,7 @@ function documento(fila: {
   ajuste: Documento;
   transferencia: Documento;
   fraccionamiento: Documento;
+  despacho: Documento;
 }): MovimientoKardex['documento'] {
   if (fila.recepcion) {
     return {
@@ -137,6 +140,13 @@ function documento(fila: {
       tipo: 'fraccionamiento',
       id: fila.fraccionamiento.id,
       numero: numeroFraccionamiento(fila.fraccionamiento.correlativo),
+    };
+  }
+  if (fila.despacho) {
+    return {
+      tipo: 'despacho',
+      id: fila.despacho.id,
+      numero: numeroDespacho(fila.despacho.correlativo),
     };
   }
   throw new Error('Movimiento sin documento');

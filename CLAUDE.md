@@ -106,8 +106,9 @@ Módulos de la API: auth, empresas, clientes, productos, precios, cotizaciones, 
 - La empresa puede tener varios almacenes.
 - El stock nunca queda negativo. La proforma no reserva stock; el pedido sí.
 - Costo promedio ponderado por producto, en soles. Las compras en dólares se convierten con su tipo de cambio.
-- Salida de lotes: primero en entrar, primero en salir. El sistema la propone y la persona puede cambiarla.
+- Salida de lotes: en el despacho, primero el que vence antes; en los ajustes, primero en entrar. El sistema la propone y la persona puede cambiarla.
 - Un lote vencido no sale por despacho, solo por ajuste.
+- El despacho tiene dos pasos: preparado (sigue reservado; se corrige o se anula) y despachado (sale del stock y va al kardex). Orden: pedido aprobado, preparado, factura, salida.
 - La merma se registra, sin límite.
 
 ## Pendiente de definir

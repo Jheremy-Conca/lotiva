@@ -16,7 +16,12 @@ import {
   type ExceptionFilter,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { LOGO_TAMANO_MAXIMO, cambioEmpresaSchema, type DatosEmpresa } from '@lotiva/shared';
+import {
+  LOGO_TAMANO_MAXIMO,
+  cambioEmpresaSchema,
+  opcionesInventarioSchema,
+  type DatosEmpresa,
+} from '@lotiva/shared';
 import { RequierePermiso, Sesion, type SesionValidada } from '../auth/sesion.js';
 import { validar } from '../comun/validar.js';
 import { EmpresaService, type ArchivoSubido } from './empresa.service.js';
@@ -50,6 +55,15 @@ export class EmpresaController {
   }
 
   /** El logo lo ve todo miembro de la empresa: aparece en el menú de arriba. */
+  @Put('inventario')
+  @RequierePermiso('empresa.editar')
+  async opcionesInventario(
+    @Sesion() sesion: SesionValidada,
+    @Body() cuerpo: unknown,
+  ): Promise<DatosEmpresa> {
+    return this.empresa.opcionesInventario(sesion, validar(opcionesInventarioSchema, cuerpo));
+  }
+
   @Get('logo')
   async logo(@Sesion() sesion: SesionValidada): Promise<StreamableFile> {
     if (!sesion.empresaActiva) throw new ForbiddenException('Primero elige una empresa');

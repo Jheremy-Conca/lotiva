@@ -16,9 +16,9 @@ documento se completa en cada una. El orden y el estado de las etapas están en 
    (Encargado, Administrador); despachar (Almacén, Encargado, Administrador); emitir
    comprobantes y notas (Encargado, Administrador); ver (todos).
 
-Provisional, por confirmar: se factura lo despachado, una factura por despacho, en la moneda
-de la proforma, impresa en A4. Pendiente del contador, bloquea desde la 5c: series,
-detracción, percepción, insumos fiscalizados, tasa y redondeo del IGV.
+Orden real (confirmado): pedido aprobado → el almacén lo prepara → se emite la factura →
+sale la mercadería. La facturación y las series están en la sección "Facturación y series".
+Impresión en A4, provisional.
 
 ## Reglas de la primera empresa
 
@@ -51,3 +51,77 @@ vendedor con motivo, auditoría y tope configurable.
 9. **Anular** pide motivo y confirmación, libera la reserva y queda en la auditoría.
 10. **Numeración** PE-00000001, única por empresa. Repetir la misma solicitud no crea otro
     pedido.
+
+## 5b — Despacho
+
+Decidido sin preguntar, con la aprobación del usuario para hacerlo; se puede cambiar. El
+usuario confirmó el ejemplo 4, la regla "primero el que vence antes" y los dos pasos.
+
+0. **Dos pasos.** _Preparado_: el almacén elige lotes y cantidades; no sale del stock ni va al
+   kardex, y lo del pedido sigue reservado. Se puede **corregir** (reemplaza lotes, cantidades
+   y nota; si otra persona lo cambió antes, no se pisa) o **anular** con motivo y
+   confirmación. _Despachado_: la mercadería sale del stock y queda en el kardex; ya no se
+   corrige ni se anula. Si un lote **vence entre los dos pasos, no sale**: hay que corregir
+   el despacho. Al preparar ya se revisa que el lote tenga ese stock; al despachar se revisa
+   otra vez con las filas bloqueadas. Una base de datos con disparador impide que la API
+   cambie las líneas de un despacho que ya no está preparado.
+1. **Se despacha un pedido aprobado**, desde su almacén. Lo hacen Almacén, Encargado y
+   Administrador (permiso nuevo `pedidos.despachar`). El Vendedor solo lo ve.
+2. **Propuesta: primero el lote que vence antes** (los lotes sin vencimiento, al final; con el
+   mismo vencimiento, el que ingresó antes). La persona puede cambiar las cantidades de cada
+   lote. Es distinto del ajuste de salida, que sigue siendo "primero en entrar". Confirmado
+   por el usuario y pasado a `CLAUDE.md`.
+3. **Un lote vencido no sale por despacho** (solo por ajuste): se muestra con la marca
+   "Vencido" y la API lo rechaza. Vence al terminar el día de su vencimiento, en Lima.
+4. **Despacho parcial:** se puede sacar menos de lo pedido. Lo que falta sigue reservado. Lo
+   reservado de un pedido aprobado es lo que pide menos lo que ya salió (lo preparado sigue
+   reservado). Cuando sale todo, el pedido pasa a **Despachado** y deja de reservar.
+5. **No se prepara más de lo que falta** (lo pedido menos lo preparado y lo despachado) de
+   cada producto; al despachar no se toma ni stock reservado por otros pedidos (si
+   una merma se llevó parte del stock), ni un lote de otro producto.
+6. **Cada salida es un movimiento del kardex** ("Salida por despacho", al costo promedio), en
+   la misma transacción, con el orden de bloqueo de siempre: pedido, costo de cada producto,
+   stock de cada lote. Dos despachos a la vez no dejan stock negativo ni sacan más de lo pedido.
+7. **Numeración** DE-00000001, única por empresa. Repetir la misma solicitud no crea otro
+   despacho. Guarda copia del código, descripción, lote y vencimiento.
+8. **Anular el pedido:** si tiene despachos preparados, primero se anulan; si alguno ya salió,
+   el pedido no se anula: lo que salió se devolverá con la nota de crédito (5f).
+9. **Opción de la empresa "Lote y vencimiento obligatorios"** (en Empresa → Inventario, solo
+   con permiso para editar la empresa, queda en la auditoría). El lote ya era obligatorio; con la
+   opción, toda recepción, inventario inicial y ajuste de entrada pide vencimiento. Por defecto
+   está apagada; la primera empresa debe encenderla.
+
+**Ejemplo 4** (ficticio; confirmado por el usuario): en el almacén hay L1 10 kg (vence 31/03/2027, ingresó primero), L2 15 kg (vence
+31/01/2027, ingresó después) y L0 5 kg vencido. Un pedido aprobado de 20 kg:
+
+- Se propone L2 15 y L1 5; L0 no se propone ni se puede elegir.
+- Se prepara DE-00000001 con la propuesta: todavía no sale nada y sigue todo reservado. Se
+  corrige a 12 kg de L2 y se despacha: el pedido sigue aprobado, faltan 8 kg reservados.
+  Con 13 kg vigentes y 8 reservados, a otro pedido le quedan 5 kg.
+- El segundo despacho propone L2 3 y L1 5 (DE-00000002): el pedido queda despachado.
+- El kardex muestra las tres salidas con su despacho y su saldo.
+
+Las pruebas usan años lejanos (2099) para que los lotes "vigentes" no venzan con el tiempo.
+
+## Facturación y series (anotado, todavía no se programa)
+
+Respuestas del usuario del 24/12/2026. Se programan en la 5c y la 5d.
+
+1. **Una factura por entrega**, creada desde un **despacho preparado** (antes de que salga la
+   mercadería), en la moneda de la venta: soles o dólares. Reemplaza la respuesta provisional
+   "una factura por despacho, de lo despachado".
+2. **IGV normal** en todas las ventas. La empresa indica que **no tiene** detracción,
+   percepción, operaciones exoneradas ni inafectas, ni insumos fiscalizados. **El contador lo
+   confirma antes de producción.** Las tasas siguen como configuración, no fijas en el código.
+3. **Series configurables por empresa.** Valores iniciales de prueba, desde el número 1:
+
+   | Documento                    | Serie |
+   | ---------------------------- | ----- |
+   | Factura                      | F100  |
+   | Boleta                       | B100  |
+   | Nota de crédito de factura   | FC01  |
+   | Nota de crédito de boleta    | BC01  |
+   | Guía de remisión (remitente) | T100  |
+
+4. **La 5c ya no está bloqueada por el contador**: se puede programar con estos valores de
+   prueba.

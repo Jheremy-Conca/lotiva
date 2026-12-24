@@ -12,6 +12,8 @@ export const datosEmpresaSchema = z.object({
   direccion: z.string().nullable(),
   /** Cambia cada vez que se sube un logo nuevo. Vacío si no hay logo. */
   logoId: z.string().nullable(),
+  /** Opción de la empresa: todo ingreso de stock pide vencimiento. */
+  vencimientoObligatorio: z.boolean(),
 });
 export type DatosEmpresa = z.infer<typeof datosEmpresaSchema>;
 
@@ -42,3 +44,9 @@ export const cambioEmpresaSchema = z
     direccion,
   }));
 export type CambioEmpresa = z.infer<typeof cambioEmpresaSchema>;
+
+/** Opciones de inventario de la empresa (paso 5b). */
+export const opcionesInventarioSchema = z.object({
+  vencimientoObligatorio: z.boolean({ error: 'Indica si el vencimiento es obligatorio' }),
+});
+export type OpcionesInventario = z.infer<typeof opcionesInventarioSchema>;

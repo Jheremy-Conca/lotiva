@@ -8,6 +8,7 @@ import {
 } from '@lotiva/shared';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -23,6 +24,7 @@ import { sesionDePagina } from '@/lib/sesion';
 import { Encabezado, Seccion, SinPermiso } from '../../../componentes/marco';
 import { Aviso } from '../../../componentes/ui';
 import { AccionesPedido } from '../acciones-pedido';
+import { EstadoDespachoInsignia } from '../../despachos/estado-despacho';
 import { EstadoPedidoInsignia } from '../estado-pedido';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -55,15 +57,32 @@ export default async function FichaPedido({ params }: { params: Promise<{ id: st
   }
   const pedido = pedidoSchema.parse(respuesta.cuerpo);
   const faltan = faltantes(pedido);
-  const puedeAprobar = sesion.permisos.includes('pedidos.aprobar') && pedido.estado !== 'anulado';
+  const puedeAprobar =
+    sesion.permisos.includes('pedidos.aprobar') &&
+    (pedido.estado === 'por_aprobar' ||
+      (pedido.estado === 'aprobado' && pedido.despachos.every((d) => d.estado === 'anulado')));
+  const puedeDespachar =
+    sesion.permisos.includes('pedidos.despachar') && pedido.estado === 'aprobado';
 
   return (
     <>
       <Encabezado titulo={`Pedido ${pedido.numero}`} descripcion={pedido.cliente.nombre}>
         <EstadoPedidoInsignia estado={pedido.estado} />
       </Encabezado>
-      {puedeAprobar && (
-        <AccionesPedido key={pedido.estado} pedido={pedido} alcanza={faltan.size === 0} />
+      {(puedeAprobar || puedeDespachar) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {puedeDespachar && (
+            <Button asChild>
+              <Link href={`/pedidos/${pedido.id}/despachar`}>
+                <Truck />
+                Preparar despacho
+              </Link>
+            </Button>
+          )}
+          {puedeAprobar && (
+            <AccionesPedido key={pedido.estado} pedido={pedido} alcanza={faltan.size === 0} />
+          )}
+        </div>
       )}
       {pedido.anulacion && (
         <Aviso tipo="error">
@@ -71,11 +90,16 @@ export default async function FichaPedido({ params }: { params: Promise<{ id: st
           {pedido.anulacion.motivo}
         </Aviso>
       )}
-      {pedido.aprobacion && !pedido.anulacion && (
+      {pedido.aprobacion && pedido.estado === 'aprobado' && (
         <Aviso tipo="exito">
-          Aprobado por {pedido.aprobacion.por.nombre} el {cuando(pedido.aprobacion.en)} · Su stock
-          está reservado en {pedido.almacen.nombre}.
+          Aprobado por {pedido.aprobacion.por.nombre} el {cuando(pedido.aprobacion.en)} ·{' '}
+          {pedido.despachos.some((d) => d.estado === 'despachado')
+            ? `Despacho parcial: lo que falta sigue reservado en ${pedido.almacen.nombre}.`
+            : `Su stock está reservado en ${pedido.almacen.nombre}.`}
         </Aviso>
+      )}
+      {pedido.estado === 'despachado' && (
+        <Aviso tipo="exito">Despachado completo desde {pedido.almacen.nombre}.</Aviso>
       )}
       {pedido.estado === 'por_aprobar' && faltan.size > 0 && (
         <Aviso tipo="error">
@@ -110,6 +134,24 @@ export default async function FichaPedido({ params }: { params: Promise<{ id: st
         </dl>
       </Seccion>
       <Lineas pedido={pedido} faltan={faltan} />
+      {pedido.despachos.length > 0 && (
+        <Seccion titulo="Despachos">
+          <ul className="space-y-1 text-sm">
+            {pedido.despachos.map((d) => (
+              <li key={d.id}>
+                <Link
+                  href={`/despachos/${d.id}`}
+                  className="font-medium underline-offset-4 hover:underline"
+                >
+                  {d.numero}
+                </Link>{' '}
+                <EstadoDespachoInsignia estado={d.estado} /> · {cuando(d.creadoEn)} por{' '}
+                {d.creadoPor.nombre}
+              </li>
+            ))}
+          </ul>
+        </Seccion>
+      )}
       <div>
         <Button variant="ghost" asChild>
           <Link href="/pedidos">Volver a pedidos</Link>
@@ -148,6 +190,8 @@ function faltantes(pedido: Pedido): Set<string> {
 function Lineas({ pedido, faltan }: { pedido: Pedido; faltan: Set<string> }) {
   const monto = (valor: string) => formatearMonto(valor, pedido.moneda);
   const conDisponible = pedido.estado === 'por_aprobar';
+  const conDespacho = pedido.estado === 'aprobado' || pedido.estado === 'despachado';
+  const columnas = 4 + (conDisponible ? 1 : 0) + (conDespacho ? 3 : 0);
   return (
     <Seccion titulo="Productos">
       <Table>
@@ -157,6 +201,9 @@ function Lineas({ pedido, faltan }: { pedido: Pedido; faltan: Set<string> }) {
             <TableHead>Descripción</TableHead>
             <TableHead className="text-right">Cantidad</TableHead>
             {conDisponible && <TableHead className="text-right">Disponible</TableHead>}
+            {conDespacho && <TableHead className="text-right">Preparado</TableHead>}
+            {conDespacho && <TableHead className="text-right">Despachado</TableHead>}
+            {conDespacho && <TableHead className="text-right">Falta</TableHead>}
             <TableHead className="text-right">Valor unitario</TableHead>
             <TableHead className="text-right">Valor de venta</TableHead>
           </TableRow>
@@ -177,28 +224,30 @@ function Lineas({ pedido, faltan }: { pedido: Pedido; faltan: Set<string> }) {
                   {faltan.has(l.productoId) ? ' · no alcanza' : ''}
                 </TableCell>
               )}
+              {conDespacho && (
+                <TableCell className="text-right tabular-nums">
+                  {formatearCantidad(l.preparado)} {l.unidad}
+                </TableCell>
+              )}
+              {conDespacho && (
+                <TableCell className="text-right tabular-nums">
+                  {formatearCantidad(l.despachado)} {l.unidad}
+                </TableCell>
+              )}
+              {conDespacho && (
+                <TableCell className="text-right tabular-nums">
+                  {formatearCantidad(l.pendiente)} {l.unidad}
+                </TableCell>
+              )}
               <TableCell className="text-right tabular-nums">{monto(l.precio)}</TableCell>
               <TableCell className="text-right tabular-nums">{monto(l.importe)}</TableCell>
             </TableRow>
           ))}
         </TableBody>
         <TableFooter>
-          <Total
-            texto="Valor de venta"
-            valor={monto(pedido.gravado)}
-            columnas={conDisponible ? 5 : 4}
-          />
-          <Total
-            texto={`IGV ${pedido.tasaIgv} %`}
-            valor={monto(pedido.igv)}
-            columnas={conDisponible ? 5 : 4}
-          />
-          <Total
-            texto="Total"
-            valor={monto(pedido.total)}
-            columnas={conDisponible ? 5 : 4}
-            fuerte
-          />
+          <Total texto="Valor de venta" valor={monto(pedido.gravado)} columnas={columnas} />
+          <Total texto={`IGV ${pedido.tasaIgv} %`} valor={monto(pedido.igv)} columnas={columnas} />
+          <Total texto="Total" valor={monto(pedido.total)} columnas={columnas} fuerte />
         </TableFooter>
       </Table>
     </Seccion>
