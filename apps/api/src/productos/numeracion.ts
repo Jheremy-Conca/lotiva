@@ -9,7 +9,13 @@ export async function siguienteNumero(
   tx: Transaccion,
   empresaId: string,
   tipo:
-    'producto' | 'orden_compra' | 'recepcion' | 'ajuste' | 'transferencia' | `proforma:${string}`,
+    | 'producto'
+    | 'orden_compra'
+    | 'recepcion'
+    | 'ajuste'
+    | 'transferencia'
+    | 'fraccionamiento'
+    | `proforma:${string}`,
 ): Promise<number> {
   return reservarNumeros(tx, empresaId, tipo, 1);
 }
@@ -22,7 +28,13 @@ export async function reservarNumeros(
   tx: Transaccion,
   empresaId: string,
   tipo:
-    'producto' | 'orden_compra' | 'recepcion' | 'ajuste' | 'transferencia' | `proforma:${string}`,
+    | 'producto'
+    | 'orden_compra'
+    | 'recepcion'
+    | 'ajuste'
+    | 'transferencia'
+    | 'fraccionamiento'
+    | `proforma:${string}`,
   cantidad: number,
 ): Promise<number> {
   if (!Number.isInteger(cantidad) || cantidad < 1) throw new Error('Cantidad de números no válida');

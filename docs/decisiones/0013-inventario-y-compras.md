@@ -138,3 +138,23 @@ Son raras, así que se mantienen simples.
   transferencia de vuelta.
 - **Quién:** Administrador, Encargado y Almacén transfieren; todos ven la lista. No muestra
   costos. Cada transferencia queda en la auditoría.
+
+## 4e — Fraccionamiento
+
+- **Número:** FR-00000001, correlativo por empresa. Un fraccionamiento es de un producto, un
+  lote y un almacén activo.
+- **Qué se anota:** la presentación del producto con la que se arman los envases (por
+  ejemplo, "Bolsa 1 kg"), cuántos envases se armaron, la merma y una nota opcional. Se guarda
+  copia del nombre de la presentación y de su contenido en la unidad del producto.
+- **Stock (ejemplo 5):** sigue en el mismo lote y en la unidad del producto, porque se vende
+  por cantidad. Solo sale la merma: de un saco de 25 kg, 24 bolsas de 1 kg y 0.8 kg de merma
+  dejan el lote C con 24.2 kg (24 kg en bolsas y 0.2 kg a granel).
+- **Merma:** sale al costo promedio, que no cambia, y queda en el kardex como
+  `fraccionamiento_merma`. Puede ser cero; entonces no hay movimiento.
+- **Revisiones:** envases más merma deben caber en el stock del lote (con la fila bloqueada).
+  Un lote vencido no se fracciona. La presentación debe ser del producto. En productos por
+  unidades, la merma va entera.
+- La pantalla propone el lote que entró primero y muestra cómo queda antes de registrar.
+- **Repetir el envío** no lo duplica. **No se anula:** un error se corrige con un ajuste.
+- **Quién:** Administrador, Encargado y Almacén fraccionan; todos ven la lista. El costo de la
+  merma solo lo ven Administrador y Encargado. Cada fraccionamiento queda en la auditoría.

@@ -103,6 +103,17 @@ const CAMPOS_RECEPCION: readonly [string, string][] = [
   ['costoTotal', 'Costo total'],
 ];
 
+const CAMPOS_FRACCIONAMIENTO: readonly [string, string][] = [
+  ['almacen', 'Almacén'],
+  ['producto', 'Producto'],
+  ['lote', 'Lote'],
+  ['envases', 'Envases'],
+  ['merma', 'Merma'],
+  ['stock', 'Stock del lote'],
+  ['costoMerma', 'Costo de la merma'],
+  ['nota', 'Nota'],
+];
+
 const CAMPOS_TRANSFERENCIA: readonly [string, string][] = [
   ['origen', 'Desde'],
   ['destino', 'Hacia'],
@@ -256,6 +267,8 @@ export function describirCambio(
       return creacion(CAMPOS_AJUSTE, nuevo);
     case 'registrar_transferencia':
       return creacion(CAMPOS_TRANSFERENCIA, nuevo);
+    case 'registrar_fraccionamiento':
+      return creacion(CAMPOS_FRACCIONAMIENTO, nuevo);
     case 'anular_recepcion':
     case 'cambiar_estado_orden_compra':
     case 'cambiar_estado_proforma': {

@@ -31,6 +31,7 @@ export const TIPOS_AUDITORIA = [
   'anular_recepcion',
   'registrar_ajuste',
   'registrar_transferencia',
+  'registrar_fraccionamiento',
 ] as const;
 export type TipoAuditoria = (typeof TIPOS_AUDITORIA)[number];
 
@@ -62,6 +63,7 @@ export const ETIQUETAS_TIPOS_AUDITORIA: Readonly<Record<TipoAuditoria, string>> 
   anular_recepcion: 'Anulación de recepción',
   registrar_ajuste: 'Ajuste de stock',
   registrar_transferencia: 'Transferencia entre almacenes',
+  registrar_fraccionamiento: 'Fraccionamiento',
 };
 
 /** Perú no cambia de hora en el año: Lima siempre está a UTC−5. */

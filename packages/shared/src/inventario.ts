@@ -54,6 +54,12 @@ export function restarCantidades(a: string, b: string): string {
   return aTexto(cantidad(a) - cantidad(b), DECIMALES_CANTIDAD);
 }
 
+/** Cantidad por un número entero de veces (24 envases de 1.5 kg = 36 kg). */
+export function multiplicarCantidad(a: string, veces: number): string {
+  if (!Number.isSafeInteger(veces) || veces < 0) throw new Error('Veces no válidas');
+  return aTexto(cantidad(a) * BigInt(veces), DECIMALES_CANTIDAD);
+}
+
 /** -1, 0 o 1. */
 export function compararCantidades(a: string, b: string): -1 | 0 | 1 {
   const x = cantidad(a);

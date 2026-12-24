@@ -282,6 +282,35 @@ describe('órdenes de compra', () => {
     ).not.toContainEqual(expect.stringMatching(/^Nota/));
   });
 
+  it('describe un fraccionamiento', () => {
+    expect(
+      describirCambio(
+        'registrar_fraccionamiento',
+        null,
+        {
+          numero: 'FR-00000001',
+          almacen: 'Almacén principal',
+          producto: 'P-00001 Ácido ficticio',
+          lote: 'C (vence 30/06/2027)',
+          envases: '24 Bolsa 1 kg = 24 kg',
+          merma: '0.8 kg',
+          stock: '25 kg → 24.2 kg',
+          costoMerma: 'S/ 16.00',
+          nota: null,
+        },
+        ROLES,
+      ),
+    ).toEqual([
+      'Almacén: Almacén principal',
+      'Producto: P-00001 Ácido ficticio',
+      'Lote: C (vence 30/06/2027)',
+      'Envases: 24 Bolsa 1 kg = 24 kg',
+      'Merma: 0.8 kg',
+      'Stock del lote: 25 kg → 24.2 kg',
+      'Costo de la merma: S/ 16.00',
+    ]);
+  });
+
   it('describe una recepción y su anulación', () => {
     expect(
       describirCambio(

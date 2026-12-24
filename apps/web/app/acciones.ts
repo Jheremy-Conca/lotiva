@@ -6,8 +6,11 @@ import {
   consultaLotesDisponiblesSchema,
   datosAjusteSchema,
   datosTransferenciaSchema,
+  datosFraccionamientoSchema,
+  fraccionamientoSchema,
   respuestaLotesDisponiblesSchema,
   type RespuestaLotesDisponibles,
+  type Producto,
   IMPORTACION_TAMANO_MAXIMO,
   LOGO_TAMANO_MAXIMO,
   TIPOS_IMPORTACION,
@@ -897,4 +900,39 @@ export async function crearTransferencia(datos: unknown): Promise<EstadoTransfer
     mensaje: `Transferencia registrada: ${transferencia.numero}`,
     transferenciaId: transferencia.id,
   };
+}
+
+export interface EstadoFraccionamiento extends EstadoAccion {
+  fraccionamientoId?: string;
+}
+
+export async function crearFraccionamiento(datos: unknown): Promise<EstadoFraccionamiento> {
+  const validacion = datosFraccionamientoSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi('/fraccionamientos', {
+    metodo: 'POST',
+    cuerpo: validacion.data,
+  });
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 201) return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  const fraccionamiento = fraccionamientoSchema.parse(respuesta.cuerpo);
+  revalidatePath('/fraccionamientos', 'layout');
+  return {
+    tipo: 'exito',
+    mensaje: `Fraccionamiento registrado: ${fraccionamiento.numero}`,
+    fraccionamientoId: fraccionamiento.id,
+  };
+}
+
+/** Presentaciones de un producto, para elegir con cuál se arman los envases. */
+export async function pedirPresentaciones(
+  productoId: string,
+): Promise<
+  { tipo: 'error'; mensaje: string } | { tipo: 'exito'; presentaciones: Producto['presentaciones'] }
+> {
+  if (!/^[0-9a-f-]{36}$/i.test(productoId)) return { tipo: 'error', mensaje: 'Producto no válido' };
+  const respuesta = await llamarApi(`/productos/${productoId}`);
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 200) return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  return { tipo: 'exito', presentaciones: productoSchema.parse(respuesta.cuerpo).presentaciones };
 }
