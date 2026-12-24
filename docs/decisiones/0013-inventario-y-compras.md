@@ -158,3 +158,19 @@ Son raras, así que se mantienen simples.
 - **Repetir el envío** no lo duplica. **No se anula:** un error se corrige con un ajuste.
 - **Quién:** Administrador, Encargado y Almacén fraccionan; todos ven la lista. El costo de la
   merma solo lo ven Administrador y Encargado. Cada fraccionamiento queda en la auditoría.
+
+## 4f (parte 1) — Stock y lotes por vencer
+
+La 4f se divide en dos: primero el stock y los lotes; luego el kardex.
+
+- **Stock:** productos con stock, por código, con el total en su unidad y el detalle por
+  almacén. Se busca por código o nombre y se filtra por almacén. Quien ve costos ve también
+  el costo promedio y el valor del stock (cantidad × promedio).
+- **Lotes y vencimientos:** cada lote con stock en cada almacén, del que vence primero al
+  último; los lotes sin vencimiento van al final. Marca "Vencido" y "Vence en N días" (por
+  vencer: 30 días o menos, contados con el día de Lima). Se filtra por vencidos o por los que
+  vencen en 30, 60 o 90 días, por almacén, y se busca por producto o lote.
+- Solo leen: no cambian stock. Todos los roles los ven; los costos, solo Administrador y
+  Encargado. Paginados en la API (50 por página).
+- **Menú:** en el menú, "Stock" y "Lotes y vencimientos" quedan junto a los ajustes, las
+  transferencias y el fraccionamiento.
