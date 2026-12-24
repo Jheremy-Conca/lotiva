@@ -1,7 +1,7 @@
 # Plan de Lotiva
 
-Revisión del 24/12/2026: código en `main` (PR 1 a 30), `docs/decisiones/` (0001 a 0014) y el
-paso 5b. Se actualiza al terminar cada etapa.
+Revisión del 24/12/2026: código en `main` (PR 1 a 31), `docs/decisiones/` (0001 a 0014) y el
+paso 5b terminado. Se actualiza al terminar cada etapa.
 
 ## 1. Estado de los módulos
 
@@ -13,7 +13,7 @@ paso 5b. Se actualiza al terminar cada etapa.
 | Proformas            | Funciona              | Crear, editar, emitir sin aprobación, anular, PDF, precio de referencia por cliente                                                                                               |
 | Inventario y compras | Funciona (confirmado) | Almacenes, proveedores, órdenes de compra, recepciones con lote y vencimiento, ajustes, transferencias, fraccionamiento, stock, lotes por vencer, kardex, costo promedio en soles |
 | Pedidos (5a)         | Funciona              | Crear desde la proforma, aprobar (reserva stock) y anular con motivo. En `main`; falta que el usuario lo confirme a mano                                                          |
-| Despacho (5b)        | Listo para probar     | En dos pasos (preparado y despachado); por lotes, primero el que vence antes; parcial; lote vencido no sale; kardex; opción de vencimiento obligatorio. PR abierto, sin fusionar  |
+| Despacho (5b)        | Funciona (confirmado) | En dos pasos (preparado y despachado); por lotes, primero el que vence antes; parcial; lote vencido no sale; kardex; opción de vencimiento obligatorio. En `main` (PR 31)         |
 | Worker               | A medias              | Solo se conecta a pg-boss; todavía no procesa tareas                                                                                                                              |
 | Comprobantes, guías  | Faltan                | Plan aprobado (5c a 5g)                                                                                                                                                           |
 | Alta de empresas     | Falta                 | Hoy las empresas se crean por script                                                                                                                                              |
@@ -55,8 +55,8 @@ Toda etapa termina cuando, además de lo propio:
    editable; permite despacho parcial. Lote y vencimiento obligatorios como opción de la empresa.
    Terminada: pasa el ejemplo 4; un lote vencido no sale; dos despachos a la vez no dejan
    stock negativo; cada salida aparece en el kardex.
-   Estado: hecho en el PR de la 5b (decisión 0014, sección 5b); ejemplo 4 confirmado; falta
-   la prueba a mano del usuario.
+   Estado: terminada (PR 31, decisión 0014, sección 5b). El usuario la probó a mano el
+   24/12/2026 con el ejemplo 4 y confirmó que funciona.
 3. **Ventas rápidas y seguimiento.**
    - Bandeja por vendedor: por cotizar, enviadas, por seguir, ganadas y perdidas con motivo.
    - Registrar una solicitud en segundos, con próxima acción y fecha.
