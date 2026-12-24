@@ -34,6 +34,8 @@ export const PERMISOS = [
   'pedidos.crear',
   'pedidos.aprobar',
   'pedidos.despachar',
+  'solicitudes.usar',
+  'solicitudes.ver_todas',
 ] as const;
 
 export type Permiso = (typeof PERMISOS)[number];
@@ -71,6 +73,8 @@ export const ETIQUETAS_PERMISOS: Readonly<Record<Permiso, string>> = {
   'pedidos.crear': 'Crear pedidos desde sus proformas',
   'pedidos.aprobar': 'Aprobar y anular pedidos (reserva y libera stock)',
   'pedidos.despachar': 'Despachar pedidos aprobados (saca el stock reservado)',
+  'solicitudes.usar': 'Registrar y seguir sus propias solicitudes de clientes',
+  'solicitudes.ver_todas': 'Ver, registrar y seguir las solicitudes de todos los vendedores',
 };
 
 /** El rol Administrador siempre tiene todos los permisos y no se puede cambiar. */
@@ -116,6 +120,8 @@ export const ROLES_BASE: Readonly<
       'pedidos.crear',
       'pedidos.aprobar',
       'pedidos.despachar',
+      'solicitudes.usar',
+      'solicitudes.ver_todas',
     ],
   },
   almacen: {
@@ -142,6 +148,7 @@ export const ROLES_BASE: Readonly<
       'inventario.ver',
       'pedidos.ver',
       'pedidos.crear',
+      'solicitudes.usar',
     ],
   },
   solo_lectura: {

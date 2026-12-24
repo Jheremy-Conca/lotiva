@@ -73,6 +73,17 @@ import {
   type ClienteResumen,
   type PrecioSugerido,
   type ProductoResumen,
+  ESTADOS_CON_PRECIO_DE_REFERENCIA,
+  datosSolicitudSchema,
+  ganarSolicitudSchema,
+  perderSolicitudSchema,
+  proformaSolicitudSchema,
+  respuestaDisponibleSchema,
+  respuestaProformasSchema,
+  seguimientoSolicitudSchema,
+  solicitudSchema,
+  type ProformaResumen,
+  type RespuestaDisponible,
 } from '@lotiva/shared';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -1083,4 +1094,87 @@ export async function cambiarOpcionesInventario(datos: unknown): Promise<EstadoA
       ? 'Desde ahora, todo ingreso de stock pide vencimiento'
       : 'El vencimiento vuelve a ser opcional',
   };
+}
+
+// Solicitudes y seguimiento (etapa 3a) ----------------------------------------------
+
+function resultadoSolicitud(respuesta: RespuestaApi, exito: string): EstadoAccion {
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 200 && respuesta.estado !== 201) {
+    return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  }
+  const solicitud = solicitudSchema.parse(respuesta.cuerpo);
+  revalidatePath('/solicitudes');
+  return { tipo: 'exito', mensaje: exito.replace('{cliente}', solicitud.cliente.nombre) };
+}
+
+export async function crearSolicitud(datos: unknown): Promise<EstadoAccion> {
+  const validacion = datosSolicitudSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi('/solicitudes', { metodo: 'POST', cuerpo: validacion.data });
+  return resultadoSolicitud(respuesta, 'Solicitud registrada: {cliente}');
+}
+
+const ACCIONES_SOLICITUD = {
+  seguimiento: [seguimientoSolicitudSchema, 'Próxima acción guardada: {cliente}'],
+  proforma: [proformaSolicitudSchema, 'Proforma marcada como enviada: {cliente}'],
+  ganar: [ganarSolicitudSchema, 'Solicitud ganada: {cliente}'],
+  perder: [perderSolicitudSchema, 'Solicitud perdida: {cliente}'],
+} as const;
+
+/** Reprogramar, marcar la proforma enviada, ganar o perder. La API revisa permisos y estado. */
+export async function cambiarSolicitud(
+  solicitudId: string,
+  accion: keyof typeof ACCIONES_SOLICITUD,
+  datos: unknown,
+): Promise<EstadoAccion> {
+  const id = idSchema.safeParse(solicitudId);
+  if (!id.success) return errorDeValidacion(id.error);
+  const [esquema, exito] = ACCIONES_SOLICITUD[accion];
+  const validacion = esquema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi(`/solicitudes/${id.data}/${accion}`, {
+    metodo: 'POST',
+    cuerpo: validacion.data,
+  });
+  return resultadoSolicitud(respuesta, exito);
+}
+
+/** Proformas emitidas más recientes de un cliente, para marcar cuál se le envió. */
+export async function buscarProformasEmitidas(
+  numeroDocumento: string,
+): Promise<EstadoBusqueda<ProformaResumen>> {
+  const busqueda = textoBusquedaSchema.safeParse(numeroDocumento);
+  if (!busqueda.success)
+    return { tipo: 'error', mensaje: errorDeValidacion(busqueda.error).mensaje };
+  const respuesta = await llamarApi(
+    `/proformas?${new URLSearchParams({ busqueda: busqueda.data }).toString()}`,
+  );
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 200) return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  return {
+    tipo: 'exito',
+    elementos: respuestaProformasSchema
+      .parse(respuesta.cuerpo)
+      .elementos.filter((p) => ESTADOS_CON_PRECIO_DE_REFERENCIA.includes(p.estado)),
+  };
+}
+
+/** Borrador nuevo con los productos de otra proforma y el último precio del cliente. */
+export async function duplicarProforma(proformaId: string): Promise<EstadoProforma> {
+  const id = idSchema.safeParse(proformaId);
+  if (!id.success) return errorDeValidacion(id.error);
+  const respuesta = await llamarApi(`/proformas/${id.data}/duplicar`, { metodo: 'POST' });
+  return resultadoProforma(respuesta, 'Copia guardada como borrador: {numero}');
+}
+
+/** Stock disponible para vender, por producto (informativo: la proforma no reserva). */
+export async function pedirDisponible(productoIds: string[]): Promise<RespuestaDisponible | null> {
+  const ids = z.array(idSchema).min(1).max(1000).safeParse(productoIds);
+  if (!ids.success) return null;
+  const respuesta = await llamarApi(
+    `/inventario/disponible?${new URLSearchParams({ productoIds: ids.data.join(',') }).toString()}`,
+  );
+  if (respuesta.estado !== 200) return null;
+  return respuestaDisponibleSchema.parse(respuesta.cuerpo);
 }

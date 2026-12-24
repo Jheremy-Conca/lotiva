@@ -452,6 +452,66 @@ export class ProformasService {
   }
 
   /**
+   * Copia una proforma en un borrador nuevo del mismo cliente, a nombre de quien la duplica.
+   * Cada línea toma el precio de la última proforma emitida a ese cliente en esa moneda; si
+   * no hay, se queda con el de la original. La original no cambia.
+   */
+  async duplicar(sesion: SesionValidada, id: string): Promise<Proforma> {
+    const contexto = contextoEmpresa(sesion);
+    const datos = await this.bd.enEmpresa(contexto, async (tx): Promise<DatosProforma> => {
+      const original = aProforma(await this.buscar(tx, id));
+      const ultimos = await this.ultimosPrecios(
+        tx,
+        contexto.empresaId,
+        original.cliente.id,
+        original.moneda,
+        original.lineas.map((l) => l.productoId),
+      );
+      return {
+        clienteId: original.cliente.id,
+        moneda: original.moneda,
+        tipoCambio: original.tipoCambio,
+        diasVigencia: original.diasVigencia,
+        condicionPago: original.condicionPago,
+        lineas: original.lineas.map((l) => ({
+          productoId: l.productoId,
+          cantidad: l.cantidad,
+          precio: ultimos.get(l.productoId) ?? l.precio,
+        })),
+      };
+    });
+    return this.crear(sesion, datos);
+  }
+
+  /** Precio de la última proforma emitida a ese cliente en esa moneda, por producto. */
+  private async ultimosPrecios(
+    tx: Transaccion,
+    empresaId: string,
+    clienteId: string,
+    moneda: Moneda,
+    productoIds: readonly string[],
+  ): Promise<Map<string, string>> {
+    const filas = await tx.proformaLinea.findMany({
+      where: {
+        empresaId,
+        productoId: { in: [...new Set(productoIds)] },
+        proforma: { clienteId, moneda, estado: { in: [...ESTADOS_CON_PRECIO_DE_REFERENCIA] } },
+      },
+      orderBy: [
+        { proforma: { fechaEmision: 'desc' } },
+        { proforma: { correlativo: 'desc' } },
+        { orden: 'desc' },
+      ],
+      select: { productoId: true, precio: true },
+    });
+    const precios = new Map<string, string>();
+    for (const fila of filas) {
+      if (!precios.has(fila.productoId)) precios.set(fila.productoId, texto(fila.precio));
+    }
+    return precios;
+  }
+
+  /**
    * Precio que se propone al agregar un producto: el de la última proforma emitida a ese
    * cliente en la misma moneda; si no hay, el precio de lista en esa moneda.
    */

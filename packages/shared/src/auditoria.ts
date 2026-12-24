@@ -40,6 +40,9 @@ export const TIPOS_AUDITORIA = [
   'corregir_despacho',
   'anular_despacho',
   'configurar_inventario',
+  'crear_solicitud',
+  'seguir_solicitud',
+  'cerrar_solicitud',
 ] as const;
 export type TipoAuditoria = (typeof TIPOS_AUDITORIA)[number];
 
@@ -80,6 +83,9 @@ export const ETIQUETAS_TIPOS_AUDITORIA: Readonly<Record<TipoAuditoria, string>> 
   corregir_despacho: 'Despacho corregido',
   anular_despacho: 'Despacho anulado',
   configurar_inventario: 'Opciones de inventario',
+  crear_solicitud: 'Solicitud de cliente',
+  seguir_solicitud: 'Seguimiento de solicitud',
+  cerrar_solicitud: 'Solicitud ganada o perdida',
 };
 
 /** Perú no cambia de hora en el año: Lima siempre está a UTC−5. */

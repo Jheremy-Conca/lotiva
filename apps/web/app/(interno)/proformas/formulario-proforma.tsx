@@ -6,6 +6,7 @@ import {
   ETIQUETAS_TIPOS_DOCUMENTO,
   MONEDAS,
   cantidadSchema,
+  compararCantidades,
   datosProformaSchema,
   formatearCantidad,
   formatearMonto,
@@ -24,7 +25,7 @@ import {
 } from '@lotiva/shared';
 import { Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
   Controller,
   useFieldArray,
@@ -51,6 +52,7 @@ import {
   buscarProductosParaProforma,
   crearProforma,
   editarProforma,
+  pedirDisponible,
   pedirPrecioSugerido,
 } from '../../acciones';
 import { Aviso, Campo, Seccion } from '../../componentes/ui';
@@ -79,7 +81,7 @@ interface ValoresFormulario {
   lineas: LineaFormulario[];
 }
 
-interface ClienteElegido {
+export interface ClienteElegido {
   id: string;
   nombre: string;
   documento: string;
@@ -109,9 +111,10 @@ function textoSugerencia(sugerido: PrecioSugerido): string {
 function valoresIniciales(
   proforma: Proforma | undefined,
   configuracion: { diasVigencia: number },
+  clienteInicial: ClienteElegido | undefined,
 ): ValoresFormulario {
   return {
-    clienteId: proforma?.cliente.id ?? '',
+    clienteId: proforma?.cliente.id ?? clienteInicial?.id ?? '',
     moneda: proforma?.moneda ?? 'PEN',
     tipoCambio: proforma?.tipoCambio ?? '',
     diasVigencia: String(proforma?.diasVigencia ?? configuracion.diasVigencia),
@@ -137,9 +140,15 @@ function valoresIniciales(
 export function FormularioProforma({
   proforma,
   configuracion,
+  clienteInicial,
+  verStock = false,
 }: {
   proforma?: Proforma;
   configuracion: { tasaIgv: string; diasVigencia: number; condicionesPago: string[] };
+  /** Cliente ya elegido, por ejemplo al cotizar desde una solicitud. */
+  clienteInicial?: ClienteElegido;
+  /** Muestra el stock disponible de cada producto (quien tiene "inventario.ver"). */
+  verStock?: boolean;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -150,8 +159,18 @@ export function FormularioProforma({
           nombre: proforma.cliente.nombre,
           documento: `${proforma.cliente.tipoDocumento.toUpperCase()} ${proforma.cliente.numeroDocumento}`,
         }
-      : null,
+      : (clienteInicial ?? null),
   );
+  // Disponible por producto. Se pide al abrir y al agregar cada producto, no en cada tecla.
+  const [disponible, setDisponible] = useState<Record<string, string>>({});
+  const consultarStock = (productoIds: string[]) => {
+    if (!verStock || productoIds.length === 0) return;
+    void pedirDisponible(productoIds)
+      .then((respuesta) => {
+        if (respuesta) setDisponible((actual) => ({ ...actual, ...respuesta }));
+      })
+      .catch(() => undefined);
+  };
   const [revisarPrecios, setRevisarPrecios] = useState(false);
   const buscadorProducto = useRef<HTMLInputElement>(null);
   const buscadorCliente = useRef<HTMLInputElement>(null);
@@ -160,12 +179,18 @@ export function FormularioProforma({
 
   const formulario = useForm<ValoresFormulario, unknown, DatosProforma>({
     resolver,
-    defaultValues: valoresIniciales(proforma, configuracion),
+    defaultValues: valoresIniciales(proforma, configuracion, clienteInicial),
   });
   const { control, register, setValue, getValues, setFocus } = formulario;
   const { errors, isSubmitting } = formulario.formState;
   const lineas = useFieldArray({ control, name: 'lineas', keyName: 'idCampo' });
   const moneda = useWatch({ control, name: 'moneda' });
+
+  useEffect(() => {
+    consultarStock([...new Set((proforma?.lineas ?? []).map((l) => l.productoId))]);
+    // Solo al abrir: los productos agregados después se consultan en agregarProducto.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const avisarCambioDePrecios = () => {
     if (getValues('lineas').length > 0) setRevisarPrecios(true);
@@ -185,6 +210,7 @@ export function FormularioProforma({
 
   const agregarProducto = (producto: ProductoResumen) => {
     const clave = crypto.randomUUID();
+    if (!(producto.id in disponible)) consultarStock([producto.id]);
     lineas.append(
       {
         clave,
@@ -404,6 +430,7 @@ export function FormularioProforma({
                   control={control}
                   register={register}
                   moneda={moneda}
+                  disponible={verStock ? (disponible[campo.productoId] ?? null) : undefined}
                   errores={errors.lineas?.[indice]}
                   alTerminarCantidad={() => {
                     setFocus(campoLinea(indice, 'precio'), { shouldSelect: true });
@@ -473,6 +500,7 @@ function FilaLinea({
   control,
   register,
   moneda,
+  disponible,
   errores,
   alTerminarCantidad,
   alTerminarPrecio,
@@ -482,6 +510,8 @@ function FilaLinea({
   control: Control<ValoresFormulario, unknown, DatosProforma>;
   register: UseFormRegister<ValoresFormulario>;
   moneda: Moneda;
+  /** Sin permiso para ver stock: undefined. Consultando: null. */
+  disponible: string | null | undefined;
   errores: { cantidad?: { message?: string }; precio?: { message?: string } } | undefined;
   alTerminarCantidad: () => void;
   alTerminarPrecio: () => void;
@@ -508,7 +538,16 @@ function FilaLinea({
   return (
     <tr className="border-b align-top" aria-label={descripcion}>
       <td className="py-2 pr-2 tabular-nums">{linea.codigo}</td>
-      <td className="py-2 pr-2">{linea.descripcion}</td>
+      <td className="py-2 pr-2">
+        {linea.descripcion}
+        {disponible !== undefined && (
+          <StockDisponible
+            disponible={disponible}
+            cantidad={linea.cantidad}
+            unidad={linea.unidad}
+          />
+        )}
+      </td>
       <td className="py-1.5 pr-2">
         <div className="flex items-center gap-1.5">
           <Input
@@ -611,5 +650,28 @@ function Totales({
         </dd>
       )}
     </dl>
+  );
+}
+
+/** Stock que se puede vender hoy. Avisa si la cantidad pedida no alcanza (la proforma no reserva). */
+function StockDisponible({
+  disponible,
+  cantidad,
+  unidad,
+}: {
+  disponible: string | null;
+  cantidad: string;
+  unidad: Unidad;
+}) {
+  if (disponible === null) {
+    return <p className="mt-1 text-xs text-muted-foreground">Consultando stock…</p>;
+  }
+  const pedida = cantidadSchema.safeParse(cantidad);
+  const falta = pedida.success && compararCantidades(pedida.data, disponible) > 0;
+  return (
+    <p className={falta ? 'mt-1 text-xs text-destructive' : 'mt-1 text-xs text-muted-foreground'}>
+      Disponible: {formatearCantidad(disponible)} {unidad}
+      {falta && ' · no alcanza'}
+    </p>
   );
 }

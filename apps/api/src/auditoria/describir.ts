@@ -123,6 +123,16 @@ const CAMPOS_PEDIDO: readonly [string, string][] = [
   ['nota', 'Nota'],
 ];
 
+const CAMPOS_SOLICITUD: readonly [string, string][] = [
+  ['cliente', 'Cliente'],
+  ['vendedor', 'Vendedor'],
+  ['mensaje', 'Mensaje'],
+  ['estado', 'Estado'],
+  ['proforma', 'Proforma'],
+  ['proximaAccion', 'Próxima acción'],
+  ['proximaFecha', 'Fecha de la próxima acción'],
+];
+
 const CAMPOS_TRANSFERENCIA: readonly [string, string][] = [
   ['origen', 'Desde'],
   ['destino', 'Hacia'],
@@ -280,8 +290,13 @@ export function describirCambio(
       return creacion(CAMPOS_FRACCIONAMIENTO, nuevo);
     case 'crear_pedido':
       return creacion(CAMPOS_PEDIDO, nuevo);
+    case 'crear_solicitud':
+      return creacion(CAMPOS_SOLICITUD, nuevo);
+    case 'seguir_solicitud':
+      return edicion(CAMPOS_SOLICITUD, anterior, nuevo);
     case 'aprobar_pedido':
     case 'anular_pedido':
+    case 'cerrar_solicitud':
     case 'anular_recepcion':
     case 'cambiar_estado_orden_compra':
     case 'cambiar_estado_proforma': {
