@@ -12,6 +12,7 @@ import {
   Package,
   PackageCheck,
   House,
+  ListOrdered,
   LogOut,
   Scissors,
   ScrollText,
@@ -81,6 +82,12 @@ const ENLACES: Enlace[] = [
     href: '/inventario/lotes',
     texto: 'Lotes y vencimientos',
     icono: CalendarClock,
+    permisos: ['inventario.ver'],
+  },
+  {
+    href: '/inventario/kardex',
+    texto: 'Kardex',
+    icono: ListOrdered,
     permisos: ['inventario.ver'],
   },
   {

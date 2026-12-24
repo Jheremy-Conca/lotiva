@@ -4,6 +4,7 @@ import {
   type LoteStock,
   type RespuestaLotes,
 } from '@lotiva/shared';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -122,7 +123,15 @@ function Lista({ datos, filtros }: { datos: RespuestaLotes; filtros: Record<stri
                 <span className="tabular-nums text-muted-foreground">{l.producto.codigo}</span>{' '}
                 {l.producto.descripcion}
               </TableCell>
-              <TableCell className="font-medium">{l.lote}</TableCell>
+              <TableCell className="font-medium">
+                <Link
+                  href={`/inventario/kardex?${consulta({ productoId: l.producto.id, almacenId: l.almacen.id, lote: l.lote })}`}
+                  className="underline-offset-4 hover:underline"
+                  aria-label={`Kardex del lote ${l.lote}`}
+                >
+                  {l.lote}
+                </Link>
+              </TableCell>
               <TableCell>{l.almacen.nombre}</TableCell>
               <TableCell className="text-right tabular-nums">
                 {formatearCantidad(l.cantidad)} {l.producto.unidad}

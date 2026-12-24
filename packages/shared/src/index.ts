@@ -419,3 +419,17 @@ export {
   type RespuestaStock,
   type StockProducto,
 } from './existencias.js';
+export {
+  ETIQUETAS_TIPOS_MOVIMIENTO,
+  MOVIMIENTOS_POR_PAGINA,
+  TIPOS_DOCUMENTO_MOVIMIENTO,
+  TIPOS_MOVIMIENTO,
+  filtroKardexSchema,
+  movimientoKardexSchema,
+  periodoEnLima,
+  respuestaKardexSchema,
+  type FiltroKardex,
+  type MovimientoKardex,
+  type RespuestaKardex,
+  type TipoMovimiento,
+} from './kardex.js';

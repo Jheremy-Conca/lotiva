@@ -4,6 +4,7 @@ import {
   respuestaStockSchema,
   type RespuestaStock,
 } from '@lotiva/shared';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import {
   Table,
@@ -93,7 +94,15 @@ function Lista({ datos, filtros }: { datos: RespuestaStock; filtros: Record<stri
         <TableBody>
           {datos.elementos.map((e) => (
             <TableRow key={e.producto.id}>
-              <TableCell className="tabular-nums">{e.producto.codigo}</TableCell>
+              <TableCell className="tabular-nums">
+                <Link
+                  href={`/inventario/kardex?productoId=${e.producto.id}`}
+                  className="underline-offset-4 hover:underline"
+                  aria-label={`Kardex de ${e.producto.codigo}`}
+                >
+                  {e.producto.codigo}
+                </Link>
+              </TableCell>
               <TableCell className="font-medium">{e.producto.descripcion}</TableCell>
               <TableCell className="text-right font-medium tabular-nums">
                 {formatearCantidad(e.cantidad)} {e.producto.unidad}

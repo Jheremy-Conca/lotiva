@@ -5,6 +5,7 @@ import { AlmacenesController } from './almacenes.controller.js';
 import { AlmacenesService } from './almacenes.service.js';
 import { ExistenciasController } from './existencias.controller.js';
 import { ExistenciasService } from './existencias.service.js';
+import { KardexService } from './kardex.service.js';
 import { FraccionamientosController } from './fraccionamientos.controller.js';
 import { FraccionamientosService } from './fraccionamientos.service.js';
 import { TransferenciasController } from './transferencias.controller.js';
@@ -24,6 +25,7 @@ import { TransferenciasService } from './transferencias.service.js';
     TransferenciasService,
     FraccionamientosService,
     ExistenciasService,
+    KardexService,
   ],
 })
 export class InventarioModule {}
