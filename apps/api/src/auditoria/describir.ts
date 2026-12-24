@@ -114,6 +114,15 @@ const CAMPOS_FRACCIONAMIENTO: readonly [string, string][] = [
   ['nota', 'Nota'],
 ];
 
+const CAMPOS_PEDIDO: readonly [string, string][] = [
+  ['proforma', 'Proforma'],
+  ['cliente', 'Cliente'],
+  ['almacen', 'Almacén'],
+  ['total', 'Total'],
+  ['lineas', 'Productos'],
+  ['nota', 'Nota'],
+];
+
 const CAMPOS_TRANSFERENCIA: readonly [string, string][] = [
   ['origen', 'Desde'],
   ['destino', 'Hacia'],
@@ -269,6 +278,10 @@ export function describirCambio(
       return creacion(CAMPOS_TRANSFERENCIA, nuevo);
     case 'registrar_fraccionamiento':
       return creacion(CAMPOS_FRACCIONAMIENTO, nuevo);
+    case 'crear_pedido':
+      return creacion(CAMPOS_PEDIDO, nuevo);
+    case 'aprobar_pedido':
+    case 'anular_pedido':
     case 'anular_recepcion':
     case 'cambiar_estado_orden_compra':
     case 'cambiar_estado_proforma': {

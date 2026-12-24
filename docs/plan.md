@@ -1,0 +1,137 @@
+# Plan de Lotiva
+
+Revisión del 24/12/2026: código en `main` (PR 1 a 29), `docs/decisiones/` (0001 a 0014) y el
+paso 5a. Se actualiza al terminar cada etapa.
+
+## 1. Estado de los módulos
+
+| Módulo                        | Estado                | Qué hay                                                                                                                                                                           |
+| ----------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base                          | Funciona              | Monorepo, CI, login, invitaciones, usuarios, roles y permisos editables, auditoría, datos y logo de la empresa                                                                    |
+| Clientes                      | Funciona              | RUC o DNI, contactos, vendedor asignado, importación desde Excel                                                                                                                  |
+| Productos                     | Funciona              | Unidades, presentaciones, categorías, código automático, precio de lista, importación desde Excel                                                                                 |
+| Proformas                     | Funciona              | Crear, editar, emitir sin aprobación, anular, PDF, precio de referencia por cliente                                                                                               |
+| Inventario y compras          | Funciona (confirmado) | Almacenes, proveedores, órdenes de compra, recepciones con lote y vencimiento, ajustes, transferencias, fraccionamiento, stock, lotes por vencer, kardex, costo promedio en soles |
+| Pedidos (5a)                  | A medias              | API, reserva de stock y pruebas listas; pantallas escritas; falta la prueba de navegador y el PR. No está en `main`                                                               |
+| Worker                        | A medias              | Solo se conecta a pg-boss; todavía no procesa tareas                                                                                                                              |
+| Despacho, comprobantes, guías | Faltan                | Plan aprobado (5b a 5f)                                                                                                                                                           |
+| Alta de empresas              | Falta                 | Hoy las empresas se crean por script                                                                                                                                              |
+| Producción                    | Falta                 | Sin Sentry, sin despliegue en Render, sin backups probados                                                                                                                        |
+| Agente de WhatsApp            | Falta                 | No desarrollar todavía                                                                                                                                                            |
+
+## 2. Comparación con la base pedida
+
+| Tema              | Hoy                                                       | Falta                                                                   |
+| ----------------- | --------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Facturas          | Nada                                                      | Emitir desde el pedido, series, PDF, envío por el PSE                   |
+| Boletas           | Nada                                                      | Igual que la factura, para DNI o sin documento                          |
+| Notas de crédito  | Nada                                                      | Anular o corregir; la devolución vuelve al lote                         |
+| Notas de venta    | Nada                                                      | Decidir si se usan (ver preguntas)                                      |
+| Guías de remisión | Nada                                                      | Desde el despacho, con los datos del traslado                           |
+| Inventario        | Completo; reserva por pedido en local                     | Salida por despacho (5b)                                                |
+| Compras           | Órdenes, recepción parcial, anulación, compras en dólares | Nada pedido por ahora                                                   |
+| Productos         | Completo                                                  | Etiquetas (pendiente de definir)                                        |
+| Clientes          | Completo                                                  | Condiciones de crédito, si se usan                                      |
+| Usuarios          | Completo                                                  | Nada                                                                    |
+| Multiempresa      | Varias empresas por persona, RLS, aislamiento probado     | Alta y configuración propia (paso 7)                                    |
+| Sucursales        | Solo almacenes                                            | Establecimientos con dirección y series, si la empresa tiene más de uno |
+| Impresión         | PDF de la proforma                                        | PDF de comprobantes y guías; formato A4 o ticket                        |
+| Reportes          | Stock, lotes por vencer, kardex                           | Ventas, márgenes, compras, exportar a Excel                             |
+
+## 3. Etapas, en orden de prioridad
+
+Toda etapa termina cuando, además de lo propio:
+
+- pasan typecheck, lint, pruebas y build;
+- las migraciones funcionan desde una base vacía;
+- los permisos y el aislamiento entre empresas están probados;
+- el usuario la probó a mano y confirmó que funciona.
+
+1. **5a Pedidos.** Crear desde la proforma, aprobar (reserva stock) y anular con motivo.
+   Terminada: el ejemplo 3 pasa en pruebas y en pantalla; PR abierto con pasos para probarlo.
+2. **5b Despacho.** Sale lo reservado; propone primero el lote que vence antes, editable;
+   permite despacho parcial. Lote y vencimiento obligatorios como opción de la empresa.
+   Terminada: pasa el ejemplo 4; un lote vencido no sale; dos despachos a la vez no dejan
+   stock negativo; cada salida aparece en el kardex.
+3. **Ventas rápidas y seguimiento.**
+   - Bandeja por vendedor: por cotizar, enviadas, por seguir, ganadas y perdidas con motivo.
+   - Registrar una solicitud en segundos, con próxima acción y fecha.
+   - Avisos de clientes sin atender y de proformas sin respuesta.
+   - Duplicar una proforma con el último precio del cliente y el stock a la vista.
+   - Descuento por línea con motivo y auditoría; sobre el tope de la empresa, pide aprobación.
+   - Mensaje listo para copiar en WhatsApp (sin agente automático).
+
+   Terminada: un vendedor ve solo su bandeja; los avisos salen en la fecha correcta; un
+   descuento sobre el tope no se emite sin aprobación.
+
+4. **Ambiente de prueba.** Render (web, api y worker), datos ficticios, Sentry sin datos
+   personales, backup con restauración probada.
+   Terminada: el usuario prueba desde su navegador sin instalar nada; una restauración real
+   funcionó.
+5. **5c Series.** Obligatorias, un solo local, configurables por empresa.
+   Terminada: no se emite sin serie; la numeración es única por empresa y serie.
+6. **Elegir el PSE.** Lo contrata la empresa; hay un candidato, sin decidir.
+   Terminada: proveedor elegido y credenciales del ambiente de pruebas listas.
+7. **5d Factura y boleta.** Desde el pedido; contado por defecto o crédito a 15 o 30 días
+   (más de 30 pide aprobación); PDF. Nota de venta: PDF interno del pedido, sin valor tributario.
+   Terminada: pasan los ejemplos 1 y 2; la numeración no salta ni se repite; guarda copia de
+   cliente, precios e IGV; no da crédito nuevo sobre el límite ni con deuda vencida.
+8. **5e Envío al PSE (simulado).** Interfaz propia, worker con reintentos, estado, XML y CDR.
+   Terminada: pasa el ejemplo 6; un error del PSE queda visible y se puede reintentar.
+9. **5f Nota de crédito.** Anulación y devolución.
+   Terminada: pasa el ejemplo 5; la devolución vuelve al lote y al kardex.
+10. **Cuentas por cobrar simple.** Pagos parciales y deudas vencidas por cliente.
+    Terminada: el saldo cuadra con comprobantes, notas y pagos; la deuda vencida bloquea crédito.
+11. **5g Guía de remisión.** Desde el despacho; transporte propio, con vehículo y conductor.
+    Terminada: la guía lleva lo despachado, sus lotes, el vehículo y el conductor.
+12. **PSE real.** Terminada: los comprobantes se aceptan en el ambiente de pruebas del PSE.
+13. **Reportes.** Proformas sin respuesta; ventas por vendedor, cliente y producto; margen;
+    deudas vencidas; lotes por vencer; productos sin movimiento. Con exportación a Excel.
+    Terminada: los totales cuadran con los documentos en las pruebas.
+14. **Puesta en producción.** Bases separadas, backup probado, revisión de permisos, kardex y
+    facturación por un programador con experiencia.
+15. **Paso 6: agente de WhatsApp.** Piloto con un vendedor.
+16. **Paso 7: venta a otras empresas.** Alta de empresas y configuración propia.
+
+## 4. Reglas de la primera empresa
+
+Van como configuración de la empresa, nunca fijas en el código; otra empresa puede tener otras.
+
+| Regla                                                                            | Dónde se aplica           |
+| -------------------------------------------------------------------------------- | ------------------------- |
+| Todos los productos con lote y vencimiento                                       | 5b (opción de la empresa) |
+| Proformas en dólares, precios sin IGV e IGV aparte                               | Ya existe                 |
+| Contado por defecto; crédito a 15 o 30 días; más de 30 pide aprobación           | 5d                        |
+| Límite de crédito por cliente; deuda vencida bloquea crédito nuevo               | 5d y cuentas por cobrar   |
+| Descuento y anulación por el vendedor, con motivo y auditoría; tope configurable | Ventas rápidas            |
+| Nota de venta: documento interno del pedido                                      | 5d                        |
+
+Pendiente del contador, bloquea desde la 5c: series, detracción, percepción e insumos
+fiscalizados.
+
+## 5. Respuestas provisionales (por confirmar)
+
+| Tema                                            | Provisional                                 | Se aplica en |
+| ----------------------------------------------- | ------------------------------------------- | ------------ |
+| Qué se factura                                  | Lo despachado: una factura por despacho     | 5d           |
+| Factura antes de despachar, con pago adelantado | Por confirmar; no se programa todavía       | 5d           |
+| Moneda de la factura                            | La misma de la proforma                     | 5d           |
+| Impresión                                       | A4                                          | 5d y 5g      |
+| Unidades y presentaciones                       | Las que ya existen                          | —            |
+| Quién aprueba y despacha                        | Encargado aprueba pedidos; Almacén despacha | 5a y 5b      |
+
+Con el contador: series, detracción, percepción, insumos fiscalizados, tasa y redondeo del IGV.
+
+## 6. Ideas a futuro (no programar todavía)
+
+No se programan ni se deja código preparado para ellas.
+
+- Etiquetas de lote, con su impresora.
+- Cuentas por pagar a proveedores.
+- Precio por cantidad o por presentación; precios con vencimiento.
+- Stock mínimo y compra sugerida.
+- Conteo cíclico de inventario.
+- Lector de códigos de barras.
+- Tablero con indicadores.
+- Integración con bancos o pasarelas de pago.
+- Uso sin conexión desde el celular.

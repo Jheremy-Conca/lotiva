@@ -18,6 +18,7 @@ import {
   formatearMonto,
   importeLinea,
   normalizarCantidad,
+  numeroPedido,
   numeroProforma,
   sumarDias,
   totales,
@@ -421,17 +422,33 @@ export class ProformasService {
 
   /** Anula con motivo. No se deshace. */
   async anular(sesion: SesionValidada, id: string, motivo: string): Promise<Proforma> {
-    return this.cambiarEstado(sesion, id, (actual, contexto) => {
-      if (!ESTADOS_ANULABLES.includes(actual.estado)) {
-        throw new ConflictException('Esta proforma ya está anulada');
-      }
-      return {
-        estado: 'anulada',
-        anuladaPorId: contexto.usuarioId,
-        anuladaEn: new Date(),
-        motivoAnulacion: motivo,
-      };
-    });
+    return this.cambiarEstado(
+      sesion,
+      id,
+      (actual, contexto) => {
+        if (!ESTADOS_ANULABLES.includes(actual.estado)) {
+          throw new ConflictException('Esta proforma ya está anulada');
+        }
+        return {
+          estado: 'anulada',
+          anuladaPorId: contexto.usuarioId,
+          anuladaEn: new Date(),
+          motivoAnulacion: motivo,
+        };
+      },
+      async (tx, actual) => {
+        // Con un pedido vigente, primero se anula el pedido (libera su reserva).
+        const pedido = await tx.pedido.findFirst({
+          where: { proformaId: actual.id, estado: { not: 'anulado' } },
+          select: { correlativo: true },
+        });
+        if (pedido) {
+          throw new ConflictException(
+            `Esta proforma tiene el pedido ${numeroPedido(pedido.correlativo)}: anúlalo primero`,
+          );
+        }
+      },
+    );
   }
 
   /**
@@ -632,11 +649,13 @@ export class ProformasService {
       actual: Proforma,
       contexto: ContextoSesion,
     ) => Omit<Prisma.ProformaUncheckedUpdateInput, 'estado'> & { estado: EstadoProforma },
+    verificar?: (tx: Transaccion, actual: Proforma) => Promise<void>,
   ): Promise<Proforma> {
     const contexto = contextoEmpresa(sesion);
     return this.bd.enEmpresa(contexto, async (tx) => {
       const actual = aProforma(await this.buscar(tx, id, true));
       const datos = cambio(actual, contexto);
+      if (verificar) await verificar(tx, actual);
       await tx.proforma.update({ where: { id }, data: datos, select: { id: true } });
       const proforma = aProforma(await this.buscar(tx, id));
       await this.auditar(

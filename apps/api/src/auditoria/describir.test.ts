@@ -282,6 +282,40 @@ describe('órdenes de compra', () => {
     ).not.toContainEqual(expect.stringMatching(/^Nota/));
   });
 
+  it('describe un pedido: creado, aprobado y anulado', () => {
+    expect(
+      describirCambio(
+        'crear_pedido',
+        null,
+        {
+          numero: 'PE-00000001',
+          estado: 'Por aprobar',
+          proforma: 'PF01-00000012',
+          cliente: 'Cliente Ficticio S.A.C. (20999999995)',
+          almacen: 'Almacén principal',
+          total: 'S/ 314.47',
+          lineas: 'P-00001 Base ficticia: 10 kg; P-00002 Frasco ficticio: 3 unidad',
+          nota: null,
+        },
+        ROLES,
+      ),
+    ).toEqual([
+      'Proforma: PF01-00000012',
+      'Cliente: Cliente Ficticio S.A.C. (20999999995)',
+      'Almacén: Almacén principal',
+      'Total: S/ 314.47',
+      'Productos: P-00001 Base ficticia: 10 kg; P-00002 Frasco ficticio: 3 unidad',
+    ]);
+    expect(
+      describirCambio(
+        'anular_pedido',
+        { estado: 'Aprobado' },
+        { estado: 'Anulado', numero: 'PE-00000001', motivo: 'El cliente desistió' },
+        ROLES,
+      ),
+    ).toEqual(['Estado: Aprobado → Anulado', 'Motivo: El cliente desistió']);
+  });
+
   it('describe un fraccionamiento', () => {
     expect(
       describirCambio(

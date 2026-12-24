@@ -8,6 +8,9 @@ import {
   datosTransferenciaSchema,
   datosFraccionamientoSchema,
   fraccionamientoSchema,
+  anulacionPedidoSchema,
+  datosPedidoSchema,
+  pedidoSchema,
   respuestaLotesDisponiblesSchema,
   type RespuestaLotesDisponibles,
   type Producto,
@@ -935,4 +938,55 @@ export async function pedirPresentaciones(
   if (respuesta.estado === 401) redirect('/iniciar-sesion');
   if (respuesta.estado !== 200) return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
   return { tipo: 'exito', presentaciones: productoSchema.parse(respuesta.cuerpo).presentaciones };
+}
+
+// Pedidos ------------------------------------------------------------------------
+
+export interface EstadoPedido extends EstadoAccion {
+  pedidoId?: string;
+}
+
+/** Crea el pedido de una proforma emitida. Todavía no reserva stock. */
+export async function crearPedido(datos: unknown): Promise<EstadoPedido> {
+  const validacion = datosPedidoSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi('/pedidos', { metodo: 'POST', cuerpo: validacion.data });
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 201) return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  const pedido = pedidoSchema.parse(respuesta.cuerpo);
+  revalidatePath('/pedidos', 'layout');
+  revalidatePath('/proformas', 'layout');
+  return { tipo: 'exito', mensaje: `Pedido creado: ${pedido.numero}`, pedidoId: pedido.id };
+}
+
+async function cambiarEstadoPedido(
+  pedidoId: string,
+  accion: 'aprobar' | 'anular',
+  cuerpo: unknown,
+  exito: string,
+): Promise<EstadoAccion> {
+  if (!/^[0-9a-f-]{36}$/i.test(pedidoId)) return { tipo: 'error', mensaje: 'Pedido no válido' };
+  const respuesta = await llamarApi(`/pedidos/${pedidoId}/${accion}`, { metodo: 'POST', cuerpo });
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 200) return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  const pedido = pedidoSchema.parse(respuesta.cuerpo);
+  revalidatePath('/pedidos', 'layout');
+  revalidatePath('/proformas', 'layout');
+  return { tipo: 'exito', mensaje: exito.replace('{numero}', pedido.numero) };
+}
+
+/** Aprueba el pedido y reserva su stock en el almacén. */
+export async function aprobarPedido(pedidoId: string): Promise<EstadoAccion> {
+  return cambiarEstadoPedido(
+    pedidoId,
+    'aprobar',
+    {},
+    'Pedido aprobado: {numero}. Su stock quedó reservado.',
+  );
+}
+
+export async function anularPedido(pedidoId: string, datos: unknown): Promise<EstadoAccion> {
+  const validacion = anulacionPedidoSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  return cambiarEstadoPedido(pedidoId, 'anular', validacion.data, 'Pedido anulado: {numero}');
 }
