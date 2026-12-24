@@ -73,7 +73,7 @@ export default async function FichaPedido({ params }: { params: Promise<{ id: st
       )}
       {pedido.aprobacion && !pedido.anulacion && (
         <Aviso tipo="exito">
-          Aprobado por {pedido.aprobacion.por.nombre} el {cuando(pedido.aprobacion.en)}. Su stock
+          Aprobado por {pedido.aprobacion.por.nombre} el {cuando(pedido.aprobacion.en)} · Su stock
           está reservado en {pedido.almacen.nombre}.
         </Aviso>
       )}
