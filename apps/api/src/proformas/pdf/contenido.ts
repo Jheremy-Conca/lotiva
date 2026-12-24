@@ -4,6 +4,7 @@ import {
   formatearCantidad,
   montoEnLetras,
   normalizarCantidad,
+  tieneDescuento,
   type EstadoProforma,
   type Proforma,
   type Unidad,
@@ -92,7 +93,10 @@ export function armarContenido(
     datos,
     lineas: proforma.lineas.map((linea) => ({
       codigo: linea.codigo,
-      descripcion: linea.descripcion,
+      // El descuento va debajo de la descripción; el valor de venta ya lo tiene restado.
+      descripcion: tieneDescuento(linea.descuento)
+        ? `${linea.descripcion}\nDscto. ${linea.descuento} %: -${conDecimales(linea.descuentoMonto)}`
+        : linea.descripcion,
       unidad: NOMBRES_UNIDADES[linea.unidad],
       cantidad: conDecimales(linea.cantidad),
       precio: conDecimales(linea.precio),
@@ -100,6 +104,9 @@ export function armarContenido(
     })),
     totalEnLetras: montoEnLetras(proforma.total, proforma.moneda),
     totales: [
+      ...(tieneDescuento(proforma.descuentos)
+        ? ([['DESCUENTOS', `-${conDecimales(proforma.descuentos)}`]] as [string, string][])
+        : []),
       ['GRAVADO', conDecimales(proforma.gravado)],
       [`IGV ${tasa} %`, conDecimales(proforma.igv)],
       ['TOTAL', conDecimales(proforma.total)],

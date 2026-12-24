@@ -9,14 +9,18 @@ import {
 import {
   LOGO_TAMANO_MAXIMO,
   type CambioEmpresa,
+  type CambioOpcionesVentas,
   type DatosEmpresa,
   type OpcionesInventario,
+  type OpcionesVentas,
 } from '@lotiva/shared';
 import { randomUUID } from 'node:crypto';
 import { AlmacenArchivos, type Archivo } from '../archivos/almacen-archivos.js';
 import { contextoEmpresa, type SesionValidada } from '../auth/sesion.js';
 import { BaseDatosService, type Transaccion } from '../base-datos/base-datos.service.js';
+import { diferencias } from '../comun/diferencias.js';
 import { idDeLogo } from './logo.js';
+import { leerOpcionesVentas } from './opciones-ventas.js';
 import { detectarTipoImagen } from './tipo-imagen.js';
 
 const CAMPOS = {
@@ -83,6 +87,51 @@ export class EmpresaService {
         select: { id: true },
       });
       return aDatos(nuevo);
+    });
+  }
+
+  /** Opciones de ventas (etapa 3b): tope de descuento y días de los avisos. */
+  async verOpcionesVentas(sesion: SesionValidada): Promise<OpcionesVentas> {
+    const contexto = contextoEmpresa(sesion);
+    return this.bd.enEmpresa(contexto, (tx) => leerOpcionesVentas(tx, contexto.empresaId));
+  }
+
+  /** Guarda las opciones de ventas. En la auditoría quedan solo las que cambiaron. */
+  async opcionesVentas(
+    sesion: SesionValidada,
+    cambio: CambioOpcionesVentas,
+  ): Promise<OpcionesVentas> {
+    const contexto = contextoEmpresa(sesion);
+    return this.bd.enEmpresa(contexto, async (tx) => {
+      await this.leer(tx, contexto.empresaId, true);
+      const actual = await leerOpcionesVentas(tx, contexto.empresaId);
+      await tx.configuracionVentas.upsert({
+        where: { empresaId: contexto.empresaId },
+        create: { empresaId: contexto.empresaId, ...cambio },
+        update: cambio,
+        select: { empresaId: true },
+      });
+      const nueva = await leerOpcionesVentas(tx, contexto.empresaId);
+      const foto = (o: OpcionesVentas) => ({
+        topeDescuento: `${o.topeDescuento} %`,
+        diasAvisoSolicitud: `${String(o.diasAvisoSolicitud)} días`,
+        diasAvisoProforma: `${String(o.diasAvisoProforma)} días`,
+      });
+      const [anterior, nuevo] = diferencias(foto(actual), foto(nueva));
+      if (Object.keys(nuevo).length > 0) {
+        await tx.auditoria.create({
+          data: {
+            ...contexto,
+            entidad: 'empresa',
+            entidadId: contexto.empresaId,
+            accion: 'configurar_ventas',
+            valorAnterior: anterior,
+            valorNuevo: nuevo,
+          },
+          select: { id: true },
+        });
+      }
+      return nueva;
     });
   }
 

@@ -1,4 +1,8 @@
-import { configuracionProformasSchema, datosEmpresaSchema } from '@lotiva/shared';
+import {
+  configuracionProformasSchema,
+  datosEmpresaSchema,
+  opcionesVentasSchema,
+} from '@lotiva/shared';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -9,6 +13,7 @@ import { Aviso } from '../../componentes/ui';
 import { FormularioEmpresa, FormularioLogo } from './empresa-cliente';
 import { OpcionVencimiento } from './inventario-cliente';
 import { FormularioProformas, ProximoNumero } from './proformas-cliente';
+import { FormularioVentas } from './ventas-cliente';
 
 export default async function Empresa() {
   const sesion = await sesionDePagina();
@@ -27,7 +32,11 @@ export default async function Empresa() {
     );
   }
   const empresa = datosEmpresaSchema.parse(cuerpo);
-  const proformas = await llamarApi('/proformas/configuracion');
+  const [proformas, ventas] = await Promise.all([
+    llamarApi('/proformas/configuracion'),
+    llamarApi('/empresa/ventas'),
+  ]);
+  const opcionesVentas = ventas.estado === 200 ? opcionesVentasSchema.parse(ventas.cuerpo) : null;
   const configuracion =
     proformas.estado === 200 ? configuracionProformasSchema.parse(proformas.cuerpo) : null;
   const puedeEditar = sesion.permisos.includes('empresa.editar');
@@ -98,6 +107,25 @@ export default async function Empresa() {
               </dl>
             )}
           </>
+        )}
+      </Seccion>
+      <Seccion
+        titulo="Ventas"
+        descripcion="Descuentos que da el vendedor sin aprobación y cuándo salen los avisos."
+      >
+        {!opcionesVentas ? (
+          <Aviso tipo="error">{mensajeDeError(ventas.cuerpo)}</Aviso>
+        ) : puedeEditar ? (
+          <FormularioVentas opciones={opcionesVentas} />
+        ) : (
+          <dl className="grid gap-3 text-sm sm:grid-cols-[16rem_1fr]">
+            <dt className="text-muted-foreground">Tope de descuento sin aprobación</dt>
+            <dd>{opcionesVentas.topeDescuento} %</dd>
+            <dt className="text-muted-foreground">Aviso de cliente sin atender</dt>
+            <dd>{opcionesVentas.diasAvisoSolicitud} días</dd>
+            <dt className="text-muted-foreground">Aviso de proforma sin respuesta</dt>
+            <dd>{opcionesVentas.diasAvisoProforma} días</dd>
+          </dl>
         )}
       </Seccion>
       <Seccion titulo="Inventario">

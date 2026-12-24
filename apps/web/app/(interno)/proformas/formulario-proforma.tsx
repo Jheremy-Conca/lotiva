@@ -5,15 +5,18 @@ import {
   ETIQUETAS_MONEDAS,
   ETIQUETAS_TIPOS_DOCUMENTO,
   MONEDAS,
+  calcularProforma,
   cantidadSchema,
   compararCantidades,
   datosProformaSchema,
+  descuentoSchema,
   formatearCantidad,
   formatearMonto,
-  importeLinea,
+  importeConDescuento,
   normalizarCantidad,
   precioSchema,
-  totales,
+  superaTope,
+  tieneDescuento,
   validarCantidadEnUnidad,
   type ClienteResumen,
   type DatosProforma,
@@ -68,6 +71,9 @@ interface LineaFormulario {
   unidad: Unidad;
   cantidad: string;
   precio: string;
+  /** Porcentaje; vacío es sin descuento. */
+  descuento: string;
+  motivoDescuento: string;
   /** De dónde salió el precio propuesto, para mostrarlo debajo. */
   sugerencia: string | null;
 }
@@ -94,8 +100,12 @@ const resolver = zodResolver(datosProformaSchema) as unknown as Resolver<
   DatosProforma
 >;
 
-const campoLinea = <C extends 'cantidad' | 'precio' | 'sugerencia'>(i: number, campo: C) =>
-  `lineas.${String(i)}.${campo}` as `lineas.${number}.${C}`;
+const campoLinea = <
+  C extends 'cantidad' | 'precio' | 'descuento' | 'motivoDescuento' | 'sugerencia',
+>(
+  i: number,
+  campo: C,
+) => `lineas.${String(i)}.${campo}` as `lineas.${number}.${C}`;
 
 function textoSugerencia(sugerido: PrecioSugerido): string {
   switch (sugerido.origen) {
@@ -127,6 +137,8 @@ function valoresIniciales(
       unidad: linea.unidad,
       cantidad: normalizarCantidad(linea.cantidad),
       precio: normalizarCantidad(linea.precio),
+      descuento: tieneDescuento(linea.descuento) ? normalizarCantidad(linea.descuento) : '',
+      motivoDescuento: linea.motivoDescuento ?? '',
       sugerencia: null,
     })),
   };
@@ -142,9 +154,12 @@ export function FormularioProforma({
   configuracion,
   clienteInicial,
   verStock = false,
+  topeDescuento,
 }: {
   proforma?: Proforma;
   configuracion: { tasaIgv: string; diasVigencia: number; condicionesPago: string[] };
+  /** Tope de descuento de la empresa: sobre él, hace falta aprobación antes de emitir. */
+  topeDescuento: string;
   /** Cliente ya elegido, por ejemplo al cotizar desde una solicitud. */
   clienteInicial?: ClienteElegido;
   /** Muestra el stock disponible de cada producto (quien tiene "inventario.ver"). */
@@ -220,6 +235,8 @@ export function FormularioProforma({
         unidad: producto.unidadBase,
         cantidad: '',
         precio: '',
+        descuento: '',
+        motivoDescuento: '',
         sugerencia: 'Buscando precio…',
       },
       { focusName: `lineas.${String(lineas.fields.length)}.cantidad` },
@@ -285,6 +302,13 @@ export function FormularioProforma({
         <p className="rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
           Al guardar, la proforma vuelve a <strong>Borrador</strong> y hay que emitirla de nuevo.
           Hasta entonces, su PDF lleva marca de agua.
+        </p>
+      )}
+
+      {proforma?.descuento.estado === 'aprobado' && (
+        <p className="rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
+          El descuento ya está aprobado. Si cambias productos, cantidades, precios o descuentos,
+          habrá que aprobarlo otra vez.
         </p>
       )}
 
@@ -403,7 +427,7 @@ export function FormularioProforma({
 
       <Seccion
         titulo="Productos"
-        descripcion="Cantidad y valor unitario sin IGV en la unidad del producto. Enter pasa al siguiente campo."
+        descripcion="Cantidad y valor unitario sin IGV en la unidad del producto. Enter pasa al siguiente campo. El descuento es opcional (Tab desde el precio) y pide motivo."
       >
         {revisarPrecios && (
           <Aviso tipo="error">
@@ -411,13 +435,14 @@ export function FormularioProforma({
           </Aviso>
         )}
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[46rem] text-sm">
+          <table className="w-full min-w-[52rem] text-sm">
             <thead>
               <tr className="border-b text-left text-muted-foreground">
                 <th className="w-24 py-2 pr-2 font-medium">Código</th>
                 <th className="py-2 pr-2 font-medium">Descripción</th>
                 <th className="w-36 py-2 pr-2 font-medium">Cantidad</th>
                 <th className="w-44 py-2 pr-2 font-medium">V. unit. sin IGV</th>
+                <th className="w-24 py-2 pr-2 font-medium">Dscto. %</th>
                 <th className="w-32 py-2 pr-2 text-right font-medium">V. venta</th>
                 <th className="w-10 py-2" />
               </tr>
@@ -436,6 +461,10 @@ export function FormularioProforma({
                     setFocus(campoLinea(indice, 'precio'), { shouldSelect: true });
                   }}
                   alTerminarPrecio={() => buscadorProducto.current?.focus()}
+                  alTerminarDescuento={(conDescuento) => {
+                    if (conDescuento) setFocus(campoLinea(indice, 'motivoDescuento'));
+                    else buscadorProducto.current?.focus();
+                  }}
                   quitar={() => {
                     lineas.remove(indice);
                     buscadorProducto.current?.focus();
@@ -465,7 +494,7 @@ export function FormularioProforma({
             )}
           />
         </div>
-        <Totales control={control} tasaIgv={tasaIgv} moneda={moneda} />
+        <Totales control={control} tasaIgv={tasaIgv} moneda={moneda} tope={topeDescuento} />
       </Seccion>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -487,12 +516,15 @@ export function FormularioProforma({
   );
 }
 
-/** Valor de venta de una línea, o null si la cantidad o el precio no son válidos todavía. */
-function importeDe(cantidad: string, precio: string, unidad: Unidad): string | null {
-  const c = cantidadSchema.safeParse(cantidad);
-  const p = precioSchema.safeParse(precio);
-  if (!c.success || !p.success || validarCantidadEnUnidad(c.data, unidad)) return null;
-  return importeLinea(c.data, p.data);
+/** Cantidad, precio y descuento ya válidos de una línea, o null si falta algo todavía. */
+function montosDe(linea: LineaFormulario) {
+  const c = cantidadSchema.safeParse(linea.cantidad);
+  const p = precioSchema.safeParse(linea.precio);
+  const d = descuentoSchema.safeParse(linea.descuento === '' ? '0' : linea.descuento);
+  if (!c.success || !p.success || !d.success || validarCantidadEnUnidad(c.data, linea.unidad)) {
+    return null;
+  }
+  return { cantidad: c.data, precio: p.data, descuento: d.data };
 }
 
 function FilaLinea({
@@ -504,6 +536,7 @@ function FilaLinea({
   errores,
   alTerminarCantidad,
   alTerminarPrecio,
+  alTerminarDescuento,
   quitar,
 }: {
   indice: number;
@@ -512,14 +545,28 @@ function FilaLinea({
   moneda: Moneda;
   /** Sin permiso para ver stock: undefined. Consultando: null. */
   disponible: string | null | undefined;
-  errores: { cantidad?: { message?: string }; precio?: { message?: string } } | undefined;
+  errores:
+    | {
+        cantidad?: { message?: string };
+        precio?: { message?: string };
+        descuento?: { message?: string };
+        motivoDescuento?: { message?: string };
+      }
+    | undefined;
   alTerminarCantidad: () => void;
   alTerminarPrecio: () => void;
+  alTerminarDescuento: (conDescuento: boolean) => void;
   quitar: () => void;
 }) {
   // Cada fila escucha solo sus campos: con cientos de líneas, escribir sigue siendo fluido.
   const linea = useWatch({ control, name: `lineas.${String(indice)}` as `lineas.${number}` });
-  const importe = importeDe(linea.cantidad, linea.precio, linea.unidad);
+  const montos = montosDe(linea);
+  const calculo = montos
+    ? importeConDescuento(montos.cantidad, montos.precio, montos.descuento)
+    : null;
+  const conDescuento = montos !== null && tieneDescuento(montos.descuento);
+  // El motivo se pide en cuanto se escribe un porcentaje distinto de cero.
+  const pideMotivo = /[1-9]/.test(linea.descuento);
   const errorCantidad =
     errores?.cantidad?.message ??
     (cantidadSchema.safeParse(linea.cantidad).success
@@ -546,6 +593,30 @@ function FilaLinea({
             cantidad={linea.cantidad}
             unidad={linea.unidad}
           />
+        )}
+        {pideMotivo && (
+          <div className="mt-1.5">
+            <Input
+              id={`${idFila}-motivo`}
+              aria-label={`Motivo del descuento de ${descripcion}`}
+              placeholder="Motivo del descuento"
+              autoComplete="off"
+              className="h-8"
+              aria-invalid={errores?.motivoDescuento?.message ? true : undefined}
+              aria-describedby={
+                errores?.motivoDescuento?.message ? `${idFila}-motivo-error` : undefined
+              }
+              {...register(campoLinea(indice, 'motivoDescuento'))}
+              onKeyDown={alPresionar(() => {
+                alTerminarDescuento(false);
+              })}
+            />
+            {errores?.motivoDescuento?.message && (
+              <p id={`${idFila}-motivo-error`} className="mt-1 text-xs text-destructive">
+                {errores.motivoDescuento.message}
+              </p>
+            )}
+          </div>
         )}
       </td>
       <td className="py-1.5 pr-2">
@@ -592,9 +663,37 @@ function FilaLinea({
           {errores?.precio?.message ?? linea.sugerencia}
         </p>
       </td>
+      <td className="py-1.5 pr-2">
+        <Input
+          id={`${idFila}-descuento`}
+          aria-label={`Descuento en porcentaje de ${descripcion}`}
+          inputMode="decimal"
+          autoComplete="off"
+          placeholder="0"
+          className="h-8 text-right tabular-nums"
+          aria-invalid={errores?.descuento?.message ? true : undefined}
+          aria-describedby={errores?.descuento?.message ? `${idFila}-descuento-error` : undefined}
+          {...register(campoLinea(indice, 'descuento'))}
+          onKeyDown={alPresionar(() => {
+            alTerminarDescuento(pideMotivo);
+          })}
+        />
+        {errores?.descuento?.message && (
+          <p id={`${idFila}-descuento-error`} className="mt-1 text-xs text-destructive">
+            {errores.descuento.message}
+          </p>
+        )}
+      </td>
       <td className="py-2 pr-2 text-right tabular-nums">
-        {importe ? (
-          formatearMonto(importe, moneda)
+        {calculo ? (
+          <>
+            {formatearMonto(calculo.importe, moneda)}
+            {conDescuento && (
+              <span className="block text-xs text-muted-foreground">
+                −{formatearMonto(calculo.descuento, moneda)}
+              </span>
+            )}
+          </>
         ) : (
           <span className="text-muted-foreground">—</span>
         )}
@@ -619,37 +718,56 @@ function Totales({
   control,
   tasaIgv,
   moneda,
+  tope,
 }: {
   control: Control<ValoresFormulario, unknown, DatosProforma>;
   tasaIgv: string;
   moneda: Moneda;
+  tope: string;
 }) {
   const lineas = useWatch({ control, name: 'lineas' });
-  const importes = lineas.map((l) => importeDe(l.cantidad, l.precio, l.unidad));
-  const completos = importes.every((i) => i !== null);
-  const suma = totales(
-    importes.filter((i): i is string => i !== null),
+  const montos = lineas.map(montosDe);
+  const completos = montos.every((m) => m !== null);
+  const suma = calcularProforma(
+    montos.filter((m) => m !== null),
     tasaIgv,
   );
   const tasa = formatearCantidad(normalizarCantidad(tasaIgv));
+  const sobreTope = superaTope(suma.maximo, tope);
 
   return (
-    <dl
-      aria-label="Totales"
-      className="mt-6 ml-auto grid max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm tabular-nums"
-    >
-      <dt className="text-muted-foreground">Gravado</dt>
-      <dd className="text-right">{formatearMonto(suma.gravado, moneda)}</dd>
-      <dt className="text-muted-foreground">IGV ({tasa} %)</dt>
-      <dd className="text-right">{formatearMonto(suma.igv, moneda)}</dd>
-      <dt className="font-semibold">Total</dt>
-      <dd className="text-right font-semibold">{formatearMonto(suma.total, moneda)}</dd>
-      {!completos && (
-        <dd className="col-span-2 text-xs text-muted-foreground">
-          Falta la cantidad o el precio de algún producto.
-        </dd>
+    <>
+      {sobreTope && (
+        <div className="mt-4">
+          <Aviso tipo="error">
+            Un descuento de {suma.maximo} % supera el tope de {tope} %: el Encargado o el
+            Administrador debe aprobarlo antes de emitir.
+          </Aviso>
+        </div>
       )}
-    </dl>
+      <dl
+        aria-label="Totales"
+        className="mt-6 ml-auto grid max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm tabular-nums"
+      >
+        {tieneDescuento(suma.descuentos) && (
+          <>
+            <dt className="text-muted-foreground">Descuentos</dt>
+            <dd className="text-right">−{formatearMonto(suma.descuentos, moneda)}</dd>
+          </>
+        )}
+        <dt className="text-muted-foreground">Gravado</dt>
+        <dd className="text-right">{formatearMonto(suma.gravado, moneda)}</dd>
+        <dt className="text-muted-foreground">IGV ({tasa} %)</dt>
+        <dd className="text-right">{formatearMonto(suma.igv, moneda)}</dd>
+        <dt className="font-semibold">Total</dt>
+        <dd className="text-right font-semibold">{formatearMonto(suma.total, moneda)}</dd>
+        {!completos && (
+          <dd className="col-span-2 text-xs text-muted-foreground">
+            Falta la cantidad o el precio de algún producto.
+          </dd>
+        )}
+      </dl>
+    </>
   );
 }
 

@@ -4,6 +4,7 @@ import {
   formatearMonto,
   pedidoSchema,
   sumarPorProducto,
+  tieneDescuento,
   type Pedido,
 } from '@lotiva/shared';
 import Link from 'next/link';
@@ -240,7 +241,14 @@ function Lineas({ pedido, faltan }: { pedido: Pedido; faltan: Set<string> }) {
                 </TableCell>
               )}
               <TableCell className="text-right tabular-nums">{monto(l.precio)}</TableCell>
-              <TableCell className="text-right tabular-nums">{monto(l.importe)}</TableCell>
+              <TableCell className="text-right tabular-nums">
+                {monto(l.importe)}
+                {tieneDescuento(l.descuento) && (
+                  <span className="block text-xs text-muted-foreground">
+                    Dscto. {formatearCantidad(l.descuento)} %: −{monto(l.descuentoMonto)}
+                  </span>
+                )}
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>

@@ -259,6 +259,14 @@ describe('Crear proformas', () => {
       igv: '347.40',
       total: '2277.40',
     });
+    // Desde la 3b cada línea trae su descuento; sin descuento: 0, sin motivo ni autor.
+    const sinDescuento = {
+      descuento: '0',
+      descuentoMonto: '0.00',
+      motivoDescuento: null,
+      descuentoPor: null,
+      descuentoEn: null,
+    };
     expect(proforma.lineas).toEqual([
       {
         productoId: IDS.gramos,
@@ -267,6 +275,7 @@ describe('Crear proformas', () => {
         unidad: 'g',
         cantidad: '400',
         precio: '2.8',
+        ...sinDescuento,
         importe: '1120.00',
       },
       {
@@ -276,6 +285,7 @@ describe('Crear proformas', () => {
         unidad: 'kg',
         cantidad: '15',
         precio: '42',
+        ...sinDescuento,
         importe: '630.00',
       },
       {
@@ -285,6 +295,7 @@ describe('Crear proformas', () => {
         unidad: 'kg',
         cantidad: '0.5',
         precio: '360',
+        ...sinDescuento,
         importe: '180.00',
       },
     ]);

@@ -10,6 +10,7 @@ import {
   ClipboardPen,
   Contact,
   FileText,
+  Bell,
   Inbox,
   Package,
   PackageCheck,
@@ -59,6 +60,7 @@ interface Enlace {
 
 const ENLACES: Enlace[] = [
   { href: '/', texto: 'Inicio', icono: House, permisos: [] },
+  { href: '/avisos', texto: 'Avisos', icono: Bell, permisos: ['empresa.ver'] },
   { href: '/solicitudes', texto: 'Solicitudes', icono: Inbox, permisos: ['solicitudes.usar'] },
   { href: '/clientes', texto: 'Clientes', icono: Contact, permisos: ['clientes.ver'] },
   { href: '/productos', texto: 'Productos', icono: Package, permisos: ['productos.ver'] },

@@ -1,7 +1,7 @@
 'use client';
 
 import { LARGO_MOTIVO, formatearMonto, type Proforma } from '@lotiva/shared';
-import { Ban, Send } from 'lucide-react';
+import { Ban, BadgeCheck, Send } from 'lucide-react';
 import { useId, useState, useTransition, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import {
@@ -17,11 +17,18 @@ import {
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { anularProforma, emitirProforma, type EstadoProforma } from '../../acciones';
+import {
+  anularProforma,
+  aprobarDescuento,
+  emitirProforma,
+  type EstadoProforma,
+} from '../../acciones';
 
 export interface PermisosAcciones {
   emitir: boolean;
   anular: boolean;
+  /** Aprobar un descuento sobre el tope (de otro vendedor). */
+  aprobarDescuento: boolean;
 }
 
 /** Botones para cambiar el estado de una proforma, según lo que la persona puede hacer. */
@@ -45,13 +52,50 @@ export function AccionesProforma({
     });
   };
   const version = { actualizadoEn: proforma.actualizadoEn };
+  const porAprobar = proforma.descuento.estado === 'por_aprobar';
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {permisos.emitir && (
+      {permisos.aprobarDescuento && porAprobar && (
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button disabled={ocupado}>
+              <BadgeCheck />
+              Aprobar descuento
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>¿Aprobar el descuento de {proforma.numero}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                {proforma.vendedor.nombre} da hasta {proforma.descuento.maximo} % (el tope es{' '}
+                {proforma.descuento.tope} %): descuenta{' '}
+                {formatearMonto(proforma.descuentos, proforma.moneda)} a {proforma.cliente.nombre}.
+                Quedarás registrado como quien lo aprobó. Si después cambian los productos,
+                cantidades, precios o descuentos, habrá que aprobarlo otra vez.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <Button
+                disabled={ocupado}
+                onClick={() => {
+                  ejecutar(() => aprobarDescuento(proforma.id, version));
+                }}
+              >
+                Sí, aprobar
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
+      {permisos.emitir && (
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button
+              disabled={ocupado || porAprobar}
+              title={porAprobar ? 'Primero hay que aprobar el descuento' : undefined}
+            >
               <Send />
               Emitir
             </Button>

@@ -56,6 +56,65 @@ export function importeLinea(cantidad: string, precio: string): string {
   );
 }
 
+export interface ImporteConDescuento {
+  /** Cantidad × valor unitario, con 2 decimales (antes del descuento). */
+  bruto: string;
+  /** Monto del descuento: bruto × porcentaje / 100, con 2 decimales. */
+  descuento: string;
+  /** Valor de venta de la línea: bruto − descuento. */
+  importe: string;
+}
+
+/**
+ * Valor de venta de una línea con descuento en porcentaje (ver decisión 0016):
+ * bruto = cantidad × precio (2 decimales); descuento = bruto × % / 100 (2 decimales,
+ * la mitad sube); importe = bruto − descuento. Sin descuento, importe = bruto.
+ */
+export function importeConDescuento(
+  cantidad: string,
+  precio: string,
+  porcentaje: string,
+): ImporteConDescuento {
+  const bruto = aEntero(importeLinea(cantidad, precio), DECIMALES_IMPORTE);
+  const p = aEntero(porcentaje, DECIMALES_PORCENTAJE);
+  if (p > 100n * 10n ** BigInt(DECIMALES_PORCENTAJE)) {
+    throw new Error(`Descuento mayor que 100 %: ${porcentaje}`);
+  }
+  const descuento = redondear(
+    bruto * p,
+    DECIMALES_IMPORTE + DECIMALES_PORCENTAJE + 2,
+    DECIMALES_IMPORTE,
+  );
+  return {
+    bruto: aTextoFijo(bruto, DECIMALES_IMPORTE),
+    descuento: aTextoFijo(descuento, DECIMALES_IMPORTE),
+    importe: aTextoFijo(bruto - descuento, DECIMALES_IMPORTE),
+  };
+}
+
+/** Suma importes de 2 decimales: ["1.10", "2.05"] → "3.15". */
+export function sumarImportes(importes: readonly string[]): string {
+  return aTextoFijo(
+    importes.reduce((suma, i) => suma + aEntero(i, DECIMALES_IMPORTE), 0n),
+    DECIMALES_IMPORTE,
+  );
+}
+
+/** Compara dos porcentajes escritos como texto: negativo, cero o positivo. */
+export function compararPorcentajes(a: string, b: string): number {
+  const x = aEntero(a, DECIMALES_PORCENTAJE);
+  const y = aEntero(b, DECIMALES_PORCENTAJE);
+  return x === y ? 0 : x < y ? -1 : 1;
+}
+
+/** El mayor de varios porcentajes ("0" si no hay ninguno). */
+export function mayorPorcentaje(porcentajes: readonly string[]): string {
+  return porcentajes.reduce(
+    (mayor, p) => (compararPorcentajes(p, mayor) > 0 ? normalizarCantidad(p) : mayor),
+    '0',
+  );
+}
+
 export interface Totales {
   gravado: string;
   igv: string;
@@ -130,6 +189,15 @@ export const precioSchema = numeroSchema({
 /** Tasa de IGV en porcentaje, de 0 a 100 (la confirma el contador). */
 export const tasaIgvSchema = numeroSchema({
   nombre: 'la tasa de IGV',
+  enteros: 3,
+  decimales: DECIMALES_PORCENTAJE,
+  minimo: 'cero',
+  maximo: '100',
+});
+
+/** Descuento de una línea en porcentaje, de 0 a 100, hasta 2 decimales. */
+export const descuentoSchema = numeroSchema({
+  nombre: 'el descuento',
   enteros: 3,
   decimales: DECIMALES_PORCENTAJE,
   minimo: 'cero',

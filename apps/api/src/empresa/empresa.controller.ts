@@ -19,8 +19,10 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import {
   LOGO_TAMANO_MAXIMO,
   cambioEmpresaSchema,
+  cambioOpcionesVentasSchema,
   opcionesInventarioSchema,
   type DatosEmpresa,
+  type OpcionesVentas,
 } from '@lotiva/shared';
 import { RequierePermiso, Sesion, type SesionValidada } from '../auth/sesion.js';
 import { validar } from '../comun/validar.js';
@@ -62,6 +64,22 @@ export class EmpresaController {
     @Body() cuerpo: unknown,
   ): Promise<DatosEmpresa> {
     return this.empresa.opcionesInventario(sesion, validar(opcionesInventarioSchema, cuerpo));
+  }
+
+  /** Las ve todo el que ve la empresa: el vendedor necesita saber el tope de descuento. */
+  @Get('ventas')
+  @RequierePermiso('empresa.ver')
+  async verOpcionesVentas(@Sesion() sesion: SesionValidada): Promise<OpcionesVentas> {
+    return this.empresa.verOpcionesVentas(sesion);
+  }
+
+  @Put('ventas')
+  @RequierePermiso('empresa.editar')
+  async opcionesVentas(
+    @Sesion() sesion: SesionValidada,
+    @Body() cuerpo: unknown,
+  ): Promise<OpcionesVentas> {
+    return this.empresa.opcionesVentas(sesion, validar(cambioOpcionesVentasSchema, cuerpo));
   }
 
   @Get('logo')

@@ -14,6 +14,9 @@ import {
   correccionDespachoSchema,
   despachoSchema,
   opcionesInventarioSchema,
+  aprobacionDescuentoSchema,
+  atencionAvisoSchema,
+  cambioOpcionesVentasSchema,
   datosEmpresaSchema,
   datosPedidoSchema,
   pedidoSchema,
@@ -593,7 +596,7 @@ export async function editarProforma(proformaId: string, datos: unknown): Promis
 /** Emitir o anular. La API revisa permisos y estado. */
 async function cambiarEstadoProforma(
   proformaId: string,
-  accion: 'emitir' | 'anular',
+  accion: 'emitir' | 'anular' | 'aprobar-descuento',
   cuerpo: unknown,
   exito: string,
 ): Promise<EstadoProforma> {
@@ -610,6 +613,23 @@ export async function emitirProforma(proformaId: string, datos: unknown): Promis
   const validacion = emisionProformaSchema.safeParse(datos);
   if (!validacion.success) return errorDeValidacion(validacion.error);
   return cambiarEstadoProforma(proformaId, 'emitir', validacion.data, 'Proforma emitida: {numero}');
+}
+
+/** Descuento sobre el tope: lo aprueba el Encargado o el Administrador. */
+export async function aprobarDescuento(
+  proformaId: string,
+  datos: unknown,
+): Promise<EstadoProforma> {
+  const validacion = aprobacionDescuentoSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const resultado = await cambiarEstadoProforma(
+    proformaId,
+    'aprobar-descuento',
+    validacion.data,
+    'Descuento aprobado: {numero}',
+  );
+  revalidatePath('/avisos');
+  return resultado;
 }
 
 export async function anularProforma(proformaId: string, datos: unknown): Promise<EstadoProforma> {
@@ -1177,4 +1197,32 @@ export async function pedirDisponible(productoIds: string[]): Promise<RespuestaD
   );
   if (respuesta.estado !== 200) return null;
   return respuestaDisponibleSchema.parse(respuesta.cuerpo);
+}
+
+// Ventas y avisos (etapa 3b) -------------------------------------------------------
+
+/** Tope de descuento y días de los avisos. */
+export async function cambiarOpcionesVentas(datos: unknown): Promise<EstadoAccion> {
+  const validacion = cambioOpcionesVentasSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi('/empresa/ventas', { metodo: 'PUT', cuerpo: validacion.data });
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 200) return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  revalidatePath('/empresa');
+  return { tipo: 'exito', mensaje: 'Opciones de ventas guardadas' };
+}
+
+/** Marca un aviso propio como atendido: no vuelve a salir. */
+export async function marcarAvisoAtendido(datos: unknown): Promise<EstadoAccion> {
+  const validacion = atencionAvisoSchema.safeParse(datos);
+  if (!validacion.success) return errorDeValidacion(validacion.error);
+  const respuesta = await llamarApi('/avisos/atendido', {
+    metodo: 'POST',
+    cuerpo: validacion.data,
+  });
+  if (respuesta.estado === 401) redirect('/iniciar-sesion');
+  if (respuesta.estado !== 204) return { tipo: 'error', mensaje: mensajeDeError(respuesta.cuerpo) };
+  revalidatePath('/avisos');
+  revalidatePath('/', 'layout');
+  return { tipo: 'exito', mensaje: 'Aviso marcado como atendido' };
 }

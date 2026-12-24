@@ -1,5 +1,18 @@
 import { z } from 'zod';
-import { MONEDAS, precioSchema, tasaIgvSchema, tipoCambioSchema } from './montos.js';
+import {
+  MONEDAS,
+  compararPorcentajes,
+  descuentoSchema,
+  importeConDescuento,
+  mayorPorcentaje,
+  precioSchema,
+  sumarImportes,
+  tasaIgvSchema,
+  tipoCambioSchema,
+  totales,
+  type ImporteConDescuento,
+  type Totales,
+} from './montos.js';
 import { UNIDADES, cantidadSchema } from './unidades.js';
 
 /**
@@ -176,15 +189,101 @@ export const emisionProformaSchema = z.object({
   actualizadoEn: z.iso.datetime({ error: 'Falta la versión de la proforma' }),
 });
 export const anulacionProformaSchema = z.object({ motivo: motivoSchema });
+/** Aprobar un descuento sobre el tope: también sobre la versión que se vio. */
+export const aprobacionDescuentoSchema = emisionProformaSchema;
 
-export const lineaProformaSchema = z.object({
-  productoId: z.uuid('Elige un producto'),
-  /** En la unidad base del producto. */
-  cantidad: cantidadSchema,
-  /** Valor unitario sin IGV por la unidad base. */
-  precio: precioSchema,
-});
-export type LineaProformaDatos = z.infer<typeof lineaProformaSchema>;
+export type EstadoDescuento = Proforma['descuento']['estado'];
+
+export const ETIQUETAS_ESTADOS_DESCUENTO: Readonly<Record<EstadoDescuento, string>> = {
+  sin_descuento: 'Sin descuento',
+  dentro_del_tope: 'Dentro del tope',
+  por_aprobar: 'Descuento por aprobar',
+  aprobado: 'Descuento aprobado',
+};
+
+/** Supera el tope si algún descuento es mayor (igual al tope no pide aprobación). */
+export const superaTope = (maximo: string, tope: string) => compararPorcentajes(maximo, tope) > 0;
+
+export function estadoDescuento(maximo: string, tope: string, aprobado: boolean): EstadoDescuento {
+  if (!tieneDescuento(maximo)) return 'sin_descuento';
+  if (!superaTope(maximo, tope)) return 'dentro_del_tope';
+  return aprobado ? 'aprobado' : 'por_aprobar';
+}
+
+export interface CalculoProforma extends Totales {
+  lineas: ImporteConDescuento[];
+  /** Suma de los descuentos. */
+  descuentos: string;
+  /** Mayor porcentaje de descuento. */
+  maximo: string;
+}
+
+/**
+ * Importes de cada línea con su descuento, gravado (suma de valores de venta ya con
+ * descuento), IGV sobre el gravado y total. La pantalla y la API usan este mismo cálculo.
+ */
+export function calcularProforma(
+  lineas: readonly { cantidad: string; precio: string; descuento: string }[],
+  tasaIgv: string,
+): CalculoProforma {
+  const calculadas = lineas.map((l) => importeConDescuento(l.cantidad, l.precio, l.descuento));
+  return {
+    lineas: calculadas,
+    descuentos: sumarImportes(calculadas.map((l) => l.descuento)),
+    maximo: mayorPorcentaje(lineas.map((l) => l.descuento)),
+    ...totales(
+      calculadas.map((l) => l.importe),
+      tasaIgv,
+    ),
+  };
+}
+
+export const LARGO_MOTIVO_DESCUENTO = 200;
+
+/** Hay descuento si el porcentaje no es cero. */
+export const tieneDescuento = (porcentaje: string) => /[1-9]/.test(porcentaje);
+
+export const lineaProformaSchema = z
+  .object({
+    productoId: z.uuid('Elige un producto'),
+    /** En la unidad base del producto. */
+    cantidad: cantidadSchema,
+    /** Valor unitario sin IGV por la unidad base. */
+    precio: precioSchema,
+    /** Descuento de la línea en porcentaje (0 a 100). Vacío es 0. */
+    descuento: z.preprocess(
+      (valor) => (valor === undefined || valor === null || valor === '' ? '0' : valor),
+      descuentoSchema,
+    ),
+    /** Obligatorio si hay descuento. */
+    motivoDescuento: z.preprocess(
+      (valor) =>
+        valor === undefined || (typeof valor === 'string' && valor.trim() === '') ? null : valor,
+      z
+        .string()
+        .trim()
+        .max(
+          LARGO_MOTIVO_DESCUENTO,
+          `El motivo puede tener hasta ${String(LARGO_MOTIVO_DESCUENTO)} caracteres`,
+        )
+        .nullable(),
+    ),
+  })
+  .superRefine((linea, ctx) => {
+    if (tieneDescuento(linea.descuento) && (linea.motivoDescuento ?? '').length < 3) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['motivoDescuento'],
+        message: 'Escribe el motivo del descuento',
+      });
+    }
+  })
+  .transform((linea) => ({
+    ...linea,
+    // Sin descuento no se guarda motivo.
+    motivoDescuento: tieneDescuento(linea.descuento) ? linea.motivoDescuento : null,
+  }));
+export type LineaProformaDatos = z.output<typeof lineaProformaSchema>;
 
 /** Datos de una proforma al crearla o editarla. Número, fecha y totales los pone la API. */
 export const datosProformaSchema = z
@@ -238,7 +337,15 @@ export const lineaProformaRespuestaSchema = z.object({
   unidad: z.enum(UNIDADES),
   cantidad: z.string(),
   precio: z.string(),
-  /** Valor de venta: cantidad × precio, con 2 decimales. */
+  /** Descuento en porcentaje ("0" si no hay). */
+  descuento: z.string(),
+  /** Monto descontado, con 2 decimales. */
+  descuentoMonto: z.string(),
+  /** Por qué, quién y cuándo lo puso. Vacíos si no hay descuento. */
+  motivoDescuento: z.string().nullable(),
+  descuentoPor: personaSchema.nullable(),
+  descuentoEn: z.iso.datetime().nullable(),
+  /** Valor de venta: cantidad × precio − descuento, con 2 decimales. */
   importe: z.string(),
 });
 export type LineaProforma = z.infer<typeof lineaProformaRespuestaSchema>;
@@ -264,9 +371,20 @@ export const proformaSchema = z.object({
   condicionPago: z.string().nullable(),
   tasaIgv: z.string(),
   lineas: z.array(lineaProformaRespuestaSchema),
+  /** Suma de los descuentos de las líneas (ya restados del gravado). */
+  descuentos: z.string(),
   gravado: z.string(),
   igv: z.string(),
   total: z.string(),
+  /** Estado del descuento frente al tope de la empresa (decisión 0016). */
+  descuento: z.object({
+    /** Mayor descuento de sus líneas, en porcentaje. */
+    maximo: z.string(),
+    /** Tope de la empresa hoy: sobre él, hace falta aprobación antes de emitir. */
+    tope: z.string(),
+    estado: z.enum(['sin_descuento', 'dentro_del_tope', 'por_aprobar', 'aprobado']),
+    aprobacion: z.object({ por: personaSchema, en: z.iso.datetime() }).nullable(),
+  }),
   /** Quién la emitió y cuándo. Se borra al editarla (vuelve a borrador). */
   emision: z.object({ por: personaSchema, en: z.iso.datetime() }).nullable(),
   anulacion: z.object({ por: personaSchema, en: z.iso.datetime(), motivo: z.string() }).nullable(),
