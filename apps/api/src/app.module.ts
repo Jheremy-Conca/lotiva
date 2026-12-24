@@ -8,6 +8,7 @@ import { EmpresaModule } from './empresa/empresa.module.js';
 import { InvitacionesModule } from './invitaciones/invitaciones.module.js';
 import { ImportacionesModule } from './importaciones/importaciones.module.js';
 import { InventarioModule } from './inventario/inventario.module.js';
+import { PedidosModule } from './pedidos/pedidos.module.js';
 import { ProductosModule } from './productos/productos.module.js';
 import { ProformasModule } from './proformas/proformas.module.js';
 import { RolesModule } from './roles/roles.module.js';
@@ -28,6 +29,7 @@ import { UsuariosModule } from './usuarios/usuarios.module.js';
     ImportacionesModule,
     ProformasModule,
     InventarioModule,
+    PedidosModule,
     ComprasModule,
     SaludModule,
   ],

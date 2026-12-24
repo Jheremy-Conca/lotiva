@@ -30,6 +30,9 @@ export const PERMISOS = [
   'inventario.costos',
   'inventario.mover',
   'inventario.anular',
+  'pedidos.ver',
+  'pedidos.crear',
+  'pedidos.aprobar',
 ] as const;
 
 export type Permiso = (typeof PERMISOS)[number];
@@ -63,6 +66,9 @@ export const ETIQUETAS_PERMISOS: Readonly<Record<Permiso, string>> = {
   'inventario.costos': 'Ver costos del inventario',
   'inventario.mover': 'Recibir compras, ajustar, transferir y fraccionar',
   'inventario.anular': 'Anular recepciones y movimientos de stock',
+  'pedidos.ver': 'Ver pedidos',
+  'pedidos.crear': 'Crear pedidos desde sus proformas',
+  'pedidos.aprobar': 'Aprobar y anular pedidos (reserva y libera stock)',
 };
 
 /** El rol Administrador siempre tiene todos los permisos y no se puede cambiar. */
@@ -104,6 +110,9 @@ export const ROLES_BASE: Readonly<
       'inventario.costos',
       'inventario.mover',
       'inventario.anular',
+      'pedidos.ver',
+      'pedidos.crear',
+      'pedidos.aprobar',
     ],
   },
   almacen: {
@@ -114,6 +123,7 @@ export const ROLES_BASE: Readonly<
       'proveedores.ver',
       'inventario.ver',
       'inventario.mover',
+      'pedidos.ver',
     ],
   },
   vendedor: {
@@ -126,6 +136,8 @@ export const ROLES_BASE: Readonly<
       'proformas.ver',
       'proformas.crear',
       'inventario.ver',
+      'pedidos.ver',
+      'pedidos.crear',
     ],
   },
   solo_lectura: {
@@ -137,6 +149,7 @@ export const ROLES_BASE: Readonly<
       'proformas.ver',
       'proveedores.ver',
       'inventario.ver',
+      'pedidos.ver',
     ],
   },
 };

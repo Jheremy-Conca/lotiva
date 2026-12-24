@@ -22,6 +22,7 @@ import {
 } from '../base-datos/base-datos.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { siguienteNumero } from '../productos/numeracion.js';
+import { exigirStockLibre } from './reservas.js';
 import { bloquearExistencias, bloquearProductos, mover } from './stock.js';
 
 /** Decimal de la base a texto, sin ceros de sobra. */
@@ -241,6 +242,19 @@ export class TransferenciasService {
               loteId: l.loteId,
             })),
           ),
+        );
+
+        // Lo reservado por pedidos aprobados en el origen no se transfiere.
+        await exigirStockLibre(
+          tx,
+          origen,
+          lineas.map((l) => ({
+            productoId: l.producto.id,
+            codigo: l.producto.codigo,
+            unidad: l.unidad,
+            loteId: l.loteId,
+            cantidad: l.datos.cantidad,
+          })),
         );
 
         // 3. La transferencia, sus líneas y dos movimientos por línea.

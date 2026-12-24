@@ -57,6 +57,8 @@ model Empresa {
   transferencias         Transferencia[]
   transferenciaLineas    TransferenciaLinea[]
   fraccionamientos       Fraccionamiento[]
+  pedidos                Pedido[]
+  pedidoLineas           PedidoLinea[]
 
   @@map("empresas")
   @@schema("lotiva")
@@ -87,6 +89,9 @@ model Usuario {
   ajustesCreados          Ajuste[]          @relation("AjusteCreador")
   transferenciasCreadas   Transferencia[]   @relation("TransferenciaCreador")
   fraccionamientosCreados Fraccionamiento[] @relation("FraccionamientoCreador")
+  pedidosCreados          Pedido[]          @relation("PedidoCreador")
+  pedidosAprobados        Pedido[]          @relation("PedidoAprobador")
+  pedidosAnulados         Pedido[]          @relation("PedidoAnulador")
 
   @@map("usuarios")
   @@schema("lotiva")
@@ -143,6 +148,7 @@ model Membresia {
 
   clientesAsignados Cliente[]
   proformas         Proforma[]
+  pedidos           Pedido[]
 
   @@unique([empresaId, usuarioId])
   @@index([usuarioId])
@@ -191,6 +197,7 @@ model Cliente {
   vendedor  Membresia?        @relation(fields: [empresaId, vendedorId], references: [empresaId, usuarioId])
   contactos ClienteContacto[]
   proformas Proforma[]
+  pedidos   Pedido[]
 
   @@unique([empresaId, tipoDocumento, numeroDocumento])
   @@unique([empresaId, id])
@@ -281,6 +288,7 @@ model Producto {
   ajusteLineas        AjusteLinea[]
   transferenciaLineas TransferenciaLinea[]
   fraccionamientos    Fraccionamiento[]
+  pedidoLineas        PedidoLinea[]
 
   @@unique([empresaId, codigo])
   @@unique([empresaId, id])
@@ -395,6 +403,7 @@ model Proforma {
   emitidaPor Usuario?        @relation("ProformaEmisor", fields: [emitidaPorId], references: [id], onDelete: Restrict)
   anuladaPor Usuario?        @relation("ProformaAnulador", fields: [anuladaPorId], references: [id], onDelete: Restrict)
   lineas     ProformaLinea[]
+  pedidos    Pedido[]
 
   @@unique([empresaId, serie, correlativo])
   @@unique([empresaId, id])
@@ -451,6 +460,7 @@ model Almacen {
   transferenciasSalida  Transferencia[]   @relation("TransferenciaOrigen")
   transferenciasEntrada Transferencia[]   @relation("TransferenciaDestino")
   fraccionamientos      Fraccionamiento[]
+  pedidos               Pedido[]
 
   @@unique([empresaId, id])
   @@map("almacenes")
@@ -926,5 +936,81 @@ model Fraccionamiento {
   @@unique([empresaId, id])
   @@index([empresaId, fecha(sort: Desc)])
   @@map("fraccionamientos")
+  @@schema("lotiva")
+}
+
+/// Pedido: una proforma emitida que el cliente aceptó. Copia sus datos y líneas. Al
+/// aprobarse reserva su stock en el almacén (lo que piden sus líneas); anulado, lo libera.
+model Pedido {
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId              String    @map("empresa_id") @db.Uuid
+  correlativo            Int
+  /// Ver ESTADOS_PEDIDO en packages/shared.
+  estado                 String    @default("por_aprobar")
+  proformaId             String    @map("proforma_id") @db.Uuid
+  clienteId              String    @map("cliente_id") @db.Uuid
+  clienteTipoDocumento   String    @map("cliente_tipo_documento")
+  clienteNumeroDocumento String    @map("cliente_numero_documento")
+  clienteNombre          String    @map("cliente_nombre")
+  clienteDireccion       String?   @map("cliente_direccion")
+  vendedorId             String    @map("vendedor_id") @db.Uuid
+  almacenId              String    @map("almacen_id") @db.Uuid
+  moneda                 String
+  tipoCambio             Decimal?  @map("tipo_cambio") @db.Decimal(7, 3)
+  tasaIgv                Decimal   @map("tasa_igv") @db.Decimal(5, 2)
+  gravado                Decimal   @db.Decimal(16, 2)
+  igv                    Decimal   @db.Decimal(16, 2)
+  total                  Decimal   @db.Decimal(16, 2)
+  nota                   String?
+  idSolicitud            String    @map("id_solicitud") @db.Uuid
+  creadoPorId            String    @map("creado_por_id") @db.Uuid
+  creadoEn               DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  aprobadoPorId          String?   @map("aprobado_por_id") @db.Uuid
+  aprobadoEn             DateTime? @map("aprobado_en") @db.Timestamptz(3)
+  anuladoPorId           String?   @map("anulado_por_id") @db.Uuid
+  anuladoEn              DateTime? @map("anulado_en") @db.Timestamptz(3)
+  motivoAnulacion        String?   @map("motivo_anulacion")
+  actualizadoEn          DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa     Empresa       @relation(fields: [empresaId], references: [id])
+  proforma    Proforma      @relation(fields: [empresaId, proformaId], references: [empresaId, id])
+  cliente     Cliente       @relation(fields: [empresaId, clienteId], references: [empresaId, id])
+  vendedor    Membresia     @relation(fields: [empresaId, vendedorId], references: [empresaId, usuarioId])
+  almacen     Almacen       @relation(fields: [empresaId, almacenId], references: [empresaId, id])
+  creadoPor   Usuario       @relation("PedidoCreador", fields: [creadoPorId], references: [id], onDelete: Restrict)
+  aprobadoPor Usuario?      @relation("PedidoAprobador", fields: [aprobadoPorId], references: [id], onDelete: Restrict)
+  anuladoPor  Usuario?      @relation("PedidoAnulador", fields: [anuladoPorId], references: [id], onDelete: Restrict)
+  lineas      PedidoLinea[]
+
+  @@unique([empresaId, correlativo])
+  @@unique([empresaId, idSolicitud])
+  @@unique([empresaId, id])
+  @@index([empresaId, creadoEn(sort: Desc)])
+  @@index([empresaId, almacenId, estado])
+  @@map("pedidos")
+  @@schema("lotiva")
+}
+
+/// Línea del pedido: copia de la línea de la proforma. La cantidad va en la unidad base.
+model PedidoLinea {
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId   String  @map("empresa_id") @db.Uuid
+  pedidoId    String  @map("pedido_id") @db.Uuid
+  orden       Int
+  productoId  String  @map("producto_id") @db.Uuid
+  codigo      String
+  descripcion String
+  unidad      String
+  cantidad    Decimal @db.Decimal(18, 6)
+  precio      Decimal @db.Decimal(16, 4)
+  importe     Decimal @db.Decimal(16, 2)
+
+  empresa  Empresa  @relation(fields: [empresaId], references: [id])
+  pedido   Pedido   @relation(fields: [empresaId, pedidoId], references: [empresaId, id])
+  producto Producto @relation(fields: [empresaId, productoId], references: [empresaId, id])
+
+  @@unique([pedidoId, orden])
+  @@index([empresaId, productoId])
+  @@map("pedido_lineas")
   @@schema("lotiva")
 }

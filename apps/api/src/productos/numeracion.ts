@@ -15,6 +15,7 @@ export async function siguienteNumero(
     | 'ajuste'
     | 'transferencia'
     | 'fraccionamiento'
+    | 'pedido'
     | `proforma:${string}`,
 ): Promise<number> {
   return reservarNumeros(tx, empresaId, tipo, 1);
@@ -34,6 +35,7 @@ export async function reservarNumeros(
     | 'ajuste'
     | 'transferencia'
     | 'fraccionamiento'
+    | 'pedido'
     | `proforma:${string}`,
   cantidad: number,
 ): Promise<number> {

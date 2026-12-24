@@ -36,6 +36,7 @@ import {
 } from '../base-datos/base-datos.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { siguienteNumero } from '../productos/numeracion.js';
+import { exigirStockLibre } from './reservas.js';
 import { bloquearProductos, mover, obtenerLote, type TipoMovimiento } from './stock.js';
 
 /** Decimal de la base a texto, sin ceros de sobra. */
@@ -347,6 +348,21 @@ export class AjustesService {
             costoUnitario,
             costoTotal: costoSalida(armada.datos.cantidad, costoUnitario),
           });
+        }
+
+        // Una salida no toma stock reservado por pedidos aprobados (la merma sí sale).
+        if (datos.tipo === 'salida') {
+          await exigirStockLibre(
+            tx,
+            almacen,
+            completas.map((c) => ({
+              productoId: c.producto.id,
+              codigo: c.producto.codigo,
+              unidad: c.unidad,
+              loteId: c.loteId,
+              cantidad: c.datos.cantidad,
+            })),
+          );
         }
 
         // 4. El ajuste, sus líneas y los movimientos del kardex.

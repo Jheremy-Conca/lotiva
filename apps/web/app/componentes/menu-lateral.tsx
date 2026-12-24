@@ -6,6 +6,7 @@ import {
   Building2,
   CalendarClock,
   ChevronsUpDown,
+  ClipboardCheck,
   ClipboardPen,
   Contact,
   FileText,
@@ -60,6 +61,12 @@ const ENLACES: Enlace[] = [
   { href: '/clientes', texto: 'Clientes', icono: Contact, permisos: ['clientes.ver'] },
   { href: '/productos', texto: 'Productos', icono: Package, permisos: ['productos.ver'] },
   { href: '/proformas', texto: 'Proformas', icono: FileText, permisos: ['proformas.ver'] },
+  {
+    href: '/pedidos',
+    texto: 'Pedidos',
+    icono: ClipboardCheck,
+    permisos: ['pedidos.ver'],
+  },
   {
     href: '/ordenes-compra',
     texto: 'Órdenes de compra',

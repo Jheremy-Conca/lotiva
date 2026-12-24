@@ -7,7 +7,7 @@ import {
   proformaSchema,
   type Proforma,
 } from '@lotiva/shared';
-import { FileDown, Pencil } from 'lucide-react';
+import { ClipboardCheck, FileDown, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -25,7 +25,9 @@ import { formatearDia } from '@/lib/formato';
 import { sesionDePagina } from '@/lib/sesion';
 import { Encabezado, Seccion, SinPermiso } from '../../../componentes/marco';
 import { Aviso } from '../../../componentes/ui';
+import { almacenesParaFiltro } from '../../inventario/datos';
 import { AccionesProforma } from '../acciones-proforma';
+import { CrearPedido } from '../crear-pedido';
 import { EstadoProformaInsignia } from '../estado-proforma';
 import {
   puedeAnularProforma,
@@ -59,6 +61,13 @@ export default async function FichaProforma({ params }: { params: Promise<{ id: 
     emitir: puedeEmitirProforma(sesion, proforma),
     anular: puedeAnularProforma(sesion, proforma),
   };
+  // El pedido se crea cuando el cliente acepta una proforma emitida. "Aceptada" quiere decir
+  // que ya tiene un pedido vigente.
+  const puedeCrearPedido =
+    sesion.permisos.includes('pedidos.crear') &&
+    (proforma.estado === 'emitida' || proforma.estado === 'enviada') &&
+    (proforma.vendedor.id === sesion.usuario.id || sesion.permisos.includes('proformas.editar'));
+  const almacenes = puedeCrearPedido ? await almacenesParaFiltro() : null;
 
   return (
     <>
@@ -74,6 +83,17 @@ export default async function FichaProforma({ params }: { params: Promise<{ id: 
                 : 'Vista previa PDF'}
             </a>
           </Button>
+          {proforma.estado === 'aceptada' && sesion.permisos.includes('pedidos.ver') && (
+            <Button variant="outline" asChild>
+              <Link href={`/pedidos?busqueda=${encodeURIComponent(proforma.numero)}`}>
+                <ClipboardCheck />
+                Ver pedido
+              </Link>
+            </Button>
+          )}
+          {puedeCrearPedido && almacenes && (
+            <CrearPedido proforma={proforma} almacenes={almacenes} />
+          )}
           {puedeEditarProforma(sesion, proforma) && (
             <Button variant="outline" asChild>
               <Link href={`/proformas/${proforma.id}/editar`}>
