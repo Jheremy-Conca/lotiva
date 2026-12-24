@@ -13,7 +13,7 @@ paso 5b terminado y la etapa 3a programada. Se actualiza al terminar cada etapa.
 | Proformas            | Funciona              | Crear, editar, emitir sin aprobación, anular, PDF, precio de referencia por cliente                                                                                               |
 | Inventario y compras | Funciona (confirmado) | Almacenes, proveedores, órdenes de compra, recepciones con lote y vencimiento, ajustes, transferencias, fraccionamiento, stock, lotes por vencer, kardex, costo promedio en soles |
 | Pedidos (5a)         | Funciona              | Crear desde la proforma, aprobar (reserva stock) y anular con motivo. En `main`; falta que el usuario lo confirme a mano                                                          |
-| Solicitudes (3a)     | Programada            | Bandeja por vendedor con próxima acción, duplicar proforma, stock a la vista, mensaje para WhatsApp. Falta que el usuario lo pruebe a mano                                        |
+| Solicitudes (3a)     | Funciona              | Bandeja por vendedor con próxima acción, duplicar proforma, stock a la vista, mensaje para WhatsApp. Falta que el usuario lo pruebe a mano                                        |
 | Despacho (5b)        | Funciona (confirmado) | En dos pasos (preparado y despachado); por lotes, primero el que vence antes; parcial; lote vencido no sale; kardex; opción de vencimiento obligatorio. En `main` (PR 31)         |
 | Worker               | A medias              | Solo se conecta a pg-boss; todavía no procesa tareas                                                                                                                              |
 | Comprobantes, guías  | Faltan                | Plan aprobado (5c a 5g)                                                                                                                                                           |
@@ -66,7 +66,8 @@ Toda etapa termina cuando, además de lo propio:
      Terminada: una solicitud se registra solo con cliente y mensaje; ninguna abierta queda
      sin próxima fecha; las atrasadas salen primero; duplicar no cambia la original; cada
      vendedor ve solo lo que sus permisos permiten; se usa cómodo desde el celular.
-     Estado: programada (PR abierto); falta que el usuario la pruebe a mano.
+     Estado: terminada en código y pruebas (PR 32: typecheck, lint, build, 352 de integración
+     y 51 de navegador, incluida la de celular). Falta que el usuario la pruebe a mano.
    - **3b Avisos y descuentos.** Avisos de clientes sin atender y de proformas sin respuesta.
      Descuento por línea con motivo y auditoría; sobre el tope de la empresa, pide aprobación.
      Terminada: los avisos salen en la fecha correcta; un descuento sobre el tope no se emite
