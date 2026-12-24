@@ -108,6 +108,7 @@ describe('datos de la empresa', () => {
       ruc: '20999999941',
       ...DATOS_P,
       logoId: null,
+      vencimientoObligatorio: false,
     });
     expect(await editar(IDS.raul, { ...DATOS_P, nombreComercial: 'Otro' })).toMatchObject(
       SIN_PERMISO,
@@ -253,6 +254,7 @@ describe('ejemplo 4: aislamiento entre empresas', () => {
       nombreComercial: null,
       direccion: null,
       logoId: null,
+      vencimientoObligatorio: false,
     });
     expect(await pedir('/empresa/logo', { usuario: IDS.quique })).toMatchObject({ estado: 404 });
     expect(rutasDe(IDS.empresaQ)).toEqual([]);

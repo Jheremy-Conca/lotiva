@@ -16,16 +16,18 @@ datasource db {
 
 /// Empresa que usa el sistema.
 model Empresa {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  ruc             String   @unique @db.Char(11)
-  razonSocial     String   @map("razon_social")
-  nombreComercial String?  @map("nombre_comercial")
-  direccion       String?
+  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ruc                    String   @unique @db.Char(11)
+  razonSocial            String   @map("razon_social")
+  nombreComercial        String?  @map("nombre_comercial")
+  direccion              String?
   /// Ruta del logo en Supabase Storage.
-  logoRuta        String?  @map("logo_ruta")
-  activa          Boolean  @default(true)
-  creadoEn        DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn   DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  logoRuta               String?  @map("logo_ruta")
+  /// Opción de la empresa: todo ingreso de stock pide vencimiento (paso 5b).
+  vencimientoObligatorio Boolean  @default(false) @map("vencimiento_obligatorio")
+  activa                 Boolean  @default(true)
+  creadoEn               DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn          DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   roles                  Rol[]
   membresias             Membresia[]
@@ -59,6 +61,8 @@ model Empresa {
   fraccionamientos       Fraccionamiento[]
   pedidos                Pedido[]
   pedidoLineas           PedidoLinea[]
+  despachos              Despacho[]
+  despachoLineas         DespachoLinea[]
 
   @@map("empresas")
   @@schema("lotiva")
@@ -92,6 +96,7 @@ model Usuario {
   pedidosCreados          Pedido[]          @relation("PedidoCreador")
   pedidosAprobados        Pedido[]          @relation("PedidoAprobador")
   pedidosAnulados         Pedido[]          @relation("PedidoAnulador")
+  despachos               Despacho[]        @relation("DespachoCreador")
 
   @@map("usuarios")
   @@schema("lotiva")
@@ -289,6 +294,7 @@ model Producto {
   transferenciaLineas TransferenciaLinea[]
   fraccionamientos    Fraccionamiento[]
   pedidoLineas        PedidoLinea[]
+  despachoLineas      DespachoLinea[]
 
   @@unique([empresaId, codigo])
   @@unique([empresaId, id])
@@ -461,6 +467,7 @@ model Almacen {
   transferenciasEntrada Transferencia[]   @relation("TransferenciaDestino")
   fraccionamientos      Fraccionamiento[]
   pedidos               Pedido[]
+  despachos             Despacho[]
 
   @@unique([empresaId, id])
   @@map("almacenes")
@@ -599,6 +606,7 @@ model Lote {
   ajusteLineas        AjusteLinea[]
   transferenciaLineas TransferenciaLinea[]
   fraccionamientos    Fraccionamiento[]
+  despachoLineas      DespachoLinea[]
 
   @@unique([empresaId, productoId, codigo])
   @@unique([empresaId, id])
@@ -675,6 +683,7 @@ model Movimiento {
   ajusteId          String?  @map("ajuste_id") @db.Uuid
   transferenciaId   String?  @map("transferencia_id") @db.Uuid
   fraccionamientoId String?  @map("fraccionamiento_id") @db.Uuid
+  despachoId        String?  @map("despacho_id") @db.Uuid
   usuarioId         String   @map("usuario_id") @db.Uuid
   motivo            String?
 
@@ -686,6 +695,7 @@ model Movimiento {
   ajuste          Ajuste?          @relation(fields: [empresaId, ajusteId], references: [empresaId, id])
   transferencia   Transferencia?   @relation(fields: [empresaId, transferenciaId], references: [empresaId, id])
   fraccionamiento Fraccionamiento? @relation(fields: [empresaId, fraccionamientoId], references: [empresaId, id])
+  despacho        Despacho?        @relation(fields: [empresaId, despachoId], references: [empresaId, id])
   usuario         Usuario          @relation("MovimientoUsuario", fields: [usuarioId], references: [id], onDelete: Restrict)
 
   @@unique([secuencia])
@@ -981,6 +991,7 @@ model Pedido {
   aprobadoPor Usuario?      @relation("PedidoAprobador", fields: [aprobadoPorId], references: [id], onDelete: Restrict)
   anuladoPor  Usuario?      @relation("PedidoAnulador", fields: [anuladoPorId], references: [id], onDelete: Restrict)
   lineas      PedidoLinea[]
+  despachos   Despacho[]
 
   @@unique([empresaId, correlativo])
   @@unique([empresaId, idSolicitud])
@@ -1012,5 +1023,59 @@ model PedidoLinea {
   @@unique([pedidoId, orden])
   @@index([empresaId, productoId])
   @@map("pedido_lineas")
+  @@schema("lotiva")
+}
+
+/// Despacho de un pedido aprobado (paso 5b): sale del almacén del pedido lo reservado, por
+/// lotes. Un pedido puede tener varios despachos (parciales). No se edita ni se borra.
+model Despacho {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId   String   @map("empresa_id") @db.Uuid
+  correlativo Int
+  pedidoId    String   @map("pedido_id") @db.Uuid
+  almacenId   String   @map("almacen_id") @db.Uuid
+  nota        String?
+  idSolicitud String   @map("id_solicitud") @db.Uuid
+  creadoPorId String   @map("creado_por_id") @db.Uuid
+  creadoEn    DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  empresa     Empresa         @relation(fields: [empresaId], references: [id])
+  pedido      Pedido          @relation(fields: [empresaId, pedidoId], references: [empresaId, id])
+  almacen     Almacen         @relation(fields: [empresaId, almacenId], references: [empresaId, id])
+  creadoPor   Usuario         @relation("DespachoCreador", fields: [creadoPorId], references: [id], onDelete: Restrict)
+  lineas      DespachoLinea[]
+  movimientos Movimiento[]
+
+  @@unique([empresaId, correlativo])
+  @@unique([empresaId, idSolicitud])
+  @@unique([empresaId, id])
+  @@index([empresaId, pedidoId])
+  @@map("despachos")
+  @@schema("lotiva")
+}
+
+/// Lo que salió de un lote en un despacho, en la unidad base. Copia código y descripción.
+model DespachoLinea {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId   String    @map("empresa_id") @db.Uuid
+  despachoId  String    @map("despacho_id") @db.Uuid
+  orden       Int
+  productoId  String    @map("producto_id") @db.Uuid
+  codigo      String
+  descripcion String
+  unidad      String
+  loteId      String    @map("lote_id") @db.Uuid
+  loteCodigo  String    @map("lote_codigo")
+  vencimiento DateTime? @db.Date
+  cantidad    Decimal   @db.Decimal(18, 6)
+
+  empresa  Empresa  @relation(fields: [empresaId], references: [id])
+  despacho Despacho @relation(fields: [empresaId, despachoId], references: [empresaId, id])
+  producto Producto @relation(fields: [empresaId, productoId], references: [empresaId, id])
+  lote     Lote     @relation(fields: [empresaId, loteId], references: [empresaId, id])
+
+  @@unique([despachoId, orden])
+  @@index([empresaId, productoId])
+  @@map("despacho_lineas")
   @@schema("lotiva")
 }

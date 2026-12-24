@@ -6,7 +6,12 @@ import {
   NotFoundException,
   PayloadTooLargeException,
 } from '@nestjs/common';
-import { LOGO_TAMANO_MAXIMO, type CambioEmpresa, type DatosEmpresa } from '@lotiva/shared';
+import {
+  LOGO_TAMANO_MAXIMO,
+  type CambioEmpresa,
+  type DatosEmpresa,
+  type OpcionesInventario,
+} from '@lotiva/shared';
 import { randomUUID } from 'node:crypto';
 import { AlmacenArchivos, type Archivo } from '../archivos/almacen-archivos.js';
 import { contextoEmpresa, type SesionValidada } from '../auth/sesion.js';
@@ -21,6 +26,7 @@ const CAMPOS = {
   nombreComercial: true,
   direccion: true,
   logoRuta: true,
+  vencimientoObligatorio: true,
 } as const;
 
 type FilaEmpresa = Omit<DatosEmpresa, 'logoId'> & { logoRuta: string | null };
@@ -48,6 +54,36 @@ export class EmpresaService {
     return this.bd.enEmpresa(contexto, async (tx) =>
       aDatos(await this.leer(tx, contexto.empresaId)),
     );
+  }
+
+  /** Opciones de inventario (paso 5b): si todo ingreso de stock pide vencimiento. */
+  async opcionesInventario(
+    sesion: SesionValidada,
+    opciones: OpcionesInventario,
+  ): Promise<DatosEmpresa> {
+    const contexto = contextoEmpresa(sesion);
+    return this.bd.enEmpresa(contexto, async (tx) => {
+      const actual = await this.leer(tx, contexto.empresaId, true);
+      if (actual.vencimientoObligatorio === opciones.vencimientoObligatorio) return aDatos(actual);
+      const nuevo = await tx.empresa.update({
+        where: { id: contexto.empresaId },
+        data: { vencimientoObligatorio: opciones.vencimientoObligatorio },
+        select: CAMPOS,
+      });
+      const texto = (valor: boolean) => (valor ? 'Obligatorio' : 'Opcional');
+      await tx.auditoria.create({
+        data: {
+          ...contexto,
+          entidad: 'empresa',
+          entidadId: contexto.empresaId,
+          accion: 'configurar_inventario',
+          valorAnterior: { vencimiento: texto(actual.vencimientoObligatorio) },
+          valorNuevo: { vencimiento: texto(opciones.vencimientoObligatorio) },
+        },
+        select: { id: true },
+      });
+      return aDatos(nuevo);
+    });
   }
 
   /** Cambia los datos editables. En la auditoría quedan solo los campos que cambiaron. */

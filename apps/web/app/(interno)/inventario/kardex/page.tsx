@@ -43,6 +43,7 @@ const RUTAS_DOCUMENTO: Readonly<Record<MovimientoKardex['documento']['tipo'], st
   ajuste: '/ajustes',
   transferencia: '/transferencias',
   fraccionamiento: '/fraccionamientos',
+  despacho: '/despachos',
 };
 
 export default async function Kardex({ searchParams }: { searchParams: Promise<Parametros> }) {

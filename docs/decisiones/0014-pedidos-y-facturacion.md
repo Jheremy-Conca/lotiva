@@ -51,3 +51,45 @@ vendedor con motivo, auditoría y tope configurable.
 9. **Anular** pide motivo y confirmación, libera la reserva y queda en la auditoría.
 10. **Numeración** PE-00000001, única por empresa. Repetir la misma solicitud no crea otro
     pedido.
+
+## 5b — Despacho
+
+Decidido sin preguntar, con la aprobación del usuario para hacerlo; se puede cambiar.
+
+1. **Se despacha un pedido aprobado**, desde su almacén. Lo hacen Almacén, Encargado y
+   Administrador (permiso nuevo `pedidos.despachar`). El Vendedor solo lo ve.
+2. **Propuesta: primero el lote que vence antes** (los lotes sin vencimiento, al final; con el
+   mismo vencimiento, el que ingresó antes). La persona puede cambiar las cantidades de cada
+   lote. Es distinto del ajuste de salida, que sigue siendo "primero en entrar": `CLAUDE.md`
+   dice "primero en entrar" para todas las salidas; se propone cambiar esa regla a "en el
+   despacho, primero el que vence antes".
+3. **Un lote vencido no sale por despacho** (solo por ajuste): se muestra con la marca
+   "Vencido" y la API lo rechaza. Vence al terminar el día de su vencimiento, en Lima.
+4. **Despacho parcial:** se puede sacar menos de lo pedido. Lo que falta sigue reservado. Lo
+   reservado de un pedido aprobado es lo que pide menos lo que ya salió. Cuando sale todo, el
+   pedido pasa a **Despachado** y deja de reservar.
+5. **No sale más de lo que falta** de cada producto, ni stock reservado por otros pedidos (si
+   una merma se llevó parte del stock), ni un lote de otro producto.
+6. **Cada salida es un movimiento del kardex** ("Salida por despacho", al costo promedio), en
+   la misma transacción, con el orden de bloqueo de siempre: pedido, costo de cada producto,
+   stock de cada lote. Dos despachos a la vez no dejan stock negativo ni sacan más de lo pedido.
+7. **Numeración** DE-00000001, única por empresa. Repetir la misma solicitud no crea otro
+   despacho. Guarda copia del código, descripción, lote y vencimiento.
+8. **No se edita ni se anula** un despacho por ahora. Un pedido con despachos ya no se puede
+   anular: lo que salió se devolverá con la nota de crédito (5f).
+9. **Opción de la empresa "Lote y vencimiento obligatorios"** (en Empresa → Inventario, solo
+   con permiso para editar la empresa, queda en la auditoría). El lote ya era obligatorio; con la
+   opción, toda recepción, inventario inicial y ajuste de entrada pide vencimiento. Por defecto
+   está apagada; la primera empresa debe encenderla.
+
+**Ejemplo 4** (ficticio; lo armé desde los criterios de la etapa, falta que el usuario lo
+confirme): en el almacén hay L1 10 kg (vence 31/03/2027, ingresó primero), L2 15 kg (vence
+31/01/2027, ingresó después) y L0 5 kg vencido. Un pedido aprobado de 20 kg:
+
+- Se propone L2 15 y L1 5; L0 no se propone ni se puede elegir.
+- Se despachan 12 kg de L2 (DE-00000001): el pedido sigue aprobado, faltan 8 kg reservados.
+  Con 13 kg vigentes y 8 reservados, a otro pedido le quedan 5 kg.
+- El segundo despacho propone L2 3 y L1 5 (DE-00000002): el pedido queda despachado.
+- El kardex muestra las tres salidas con su despacho y su saldo.
+
+Las pruebas usan años lejanos (2099) para que los lotes "vigentes" no venzan con el tiempo.

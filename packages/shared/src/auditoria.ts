@@ -35,6 +35,8 @@ export const TIPOS_AUDITORIA = [
   'crear_pedido',
   'aprobar_pedido',
   'anular_pedido',
+  'registrar_despacho',
+  'configurar_inventario',
 ] as const;
 export type TipoAuditoria = (typeof TIPOS_AUDITORIA)[number];
 
@@ -70,6 +72,8 @@ export const ETIQUETAS_TIPOS_AUDITORIA: Readonly<Record<TipoAuditoria, string>> 
   crear_pedido: 'Pedido creado',
   aprobar_pedido: 'Pedido aprobado',
   anular_pedido: 'Pedido anulado',
+  registrar_despacho: 'Despacho de pedido',
+  configurar_inventario: 'Opciones de inventario',
 };
 
 /** Perú no cambia de hora en el año: Lima siempre está a UTC−5. */

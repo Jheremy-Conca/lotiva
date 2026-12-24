@@ -20,6 +20,7 @@ export const TIPOS_MOVIMIENTO = [
   'transferencia_salida',
   'transferencia_entrada',
   'fraccionamiento_merma',
+  'despacho_salida',
 ] as const;
 export type TipoMovimiento = (typeof TIPOS_MOVIMIENTO)[number];
 
@@ -33,6 +34,7 @@ export const ETIQUETAS_TIPOS_MOVIMIENTO: Readonly<Record<TipoMovimiento, string>
   transferencia_salida: 'Transferencia (sale)',
   transferencia_entrada: 'Transferencia (entra)',
   fraccionamiento_merma: 'Merma de fraccionamiento',
+  despacho_salida: 'Salida por despacho',
 };
 
 const diaSchema = z.iso.date({ error: 'Fecha no válida' });
@@ -70,6 +72,7 @@ export const TIPOS_DOCUMENTO_MOVIMIENTO = [
   'ajuste',
   'transferencia',
   'fraccionamiento',
+  'despacho',
 ] as const;
 
 export const movimientoKardexSchema = z.object({

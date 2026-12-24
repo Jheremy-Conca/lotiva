@@ -15,8 +15,10 @@ import {
   formatearCantidad,
   formatearMonto,
   normalizarCantidad,
+  numeroDespacho,
   numeroPedido,
   numeroProforma,
+  restarCantidades,
   sumarPorProducto,
   type DatosPedido,
   type EstadoPedido,
@@ -86,11 +88,33 @@ const CAMPOS = {
     },
     orderBy: { orden: 'asc' },
   },
+  despachos: {
+    select: {
+      id: true,
+      correlativo: true,
+      creadoPor: PERSONA,
+      creadoEn: true,
+      lineas: { select: { productoId: true, cantidad: true } },
+    },
+    orderBy: { correlativo: 'asc' },
+  },
 } as const satisfies Prisma.PedidoSelect;
 
 type Fila = Prisma.PedidoGetPayload<{ select: typeof CAMPOS }>;
 
 function aPedido(fila: Fila, disponibles?: Map<string, string>): Pedido {
+  // Lo despachado de cada producto se reparte entre sus líneas, en orden.
+  const porRepartir = sumarPorProducto(
+    fila.despachos.flatMap((d) =>
+      d.lineas.map((l) => ({ productoId: l.productoId, cantidad: texto(l.cantidad) })),
+    ),
+  );
+  const repartir = (productoId: string, cantidad: string) => {
+    const queda = porRepartir.get(productoId) ?? '0';
+    const toca = compararCantidades(queda, cantidad) < 0 ? queda : cantidad;
+    porRepartir.set(productoId, restarCantidades(queda, toca));
+    return { despachado: toca, pendiente: restarCantidades(cantidad, toca) };
+  };
   return {
     id: fila.id,
     numero: numeroPedido(fila.correlativo),
@@ -120,6 +144,7 @@ function aPedido(fila: Fila, disponibles?: Map<string, string>): Pedido {
       precio: l.precio.toFixed(4),
       importe: l.importe.toFixed(2),
       disponible: disponibles?.get(l.productoId) ?? null,
+      ...repartir(l.productoId, texto(l.cantidad)),
     })),
     gravado: fila.gravado.toFixed(2),
     igv: fila.igv.toFixed(2),
@@ -135,6 +160,12 @@ function aPedido(fila: Fila, disponibles?: Map<string, string>): Pedido {
       fila.anuladoPor && fila.anuladoEn && fila.motivoAnulacion
         ? { por: fila.anuladoPor, en: fila.anuladoEn.toISOString(), motivo: fila.motivoAnulacion }
         : null,
+    despachos: fila.despachos.map((d) => ({
+      id: d.id,
+      numero: numeroDespacho(d.correlativo),
+      creadoPor: d.creadoPor,
+      creadoEn: d.creadoEn.toISOString(),
+    })),
   };
 }
 
@@ -461,8 +492,15 @@ export class PedidosService {
     if (fila.estado === 'anulado') {
       throw new ConflictException(`El pedido ${numero} está anulado`);
     }
+    if (fila.estado === 'despachado') {
+      throw new ConflictException(`El pedido ${numero} ya se despachó completo`);
+    }
     if (accion === 'aprobar' && fila.estado === 'aprobado') {
       throw new ConflictException(`El pedido ${numero} ya está aprobado`);
+    }
+    // Lo que salió ya no está en el almacén: se devolverá con la nota de crédito (5f).
+    if (accion === 'anular' && fila.despachos.length > 0) {
+      throw new ConflictException(`El pedido ${numero} ya tiene despachos: no se puede anular`);
     }
   }
 

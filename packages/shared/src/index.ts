@@ -59,8 +59,10 @@ export {
   TIPOS_LOGO,
   cambioEmpresaSchema,
   datosEmpresaSchema,
+  opcionesInventarioSchema,
   type CambioEmpresa,
   type DatosEmpresa,
+  type OpcionesInventario,
 } from './empresa.js';
 export {
   CLIENTES_POR_PAGINA,
@@ -456,3 +458,24 @@ export {
   type PedidoResumen,
   type RespuestaPedidos,
 } from './pedidos.js';
+export {
+  MAXIMO_LINEAS_DESPACHO,
+  NUMERO_DESPACHO_MAXIMO,
+  datosDespachoSchema,
+  despachoResumenSchema,
+  despachoSchema,
+  lineaDespachoSchema,
+  numeroDespacho,
+  ordenarPorVencimiento,
+  preparacionDespachoSchema,
+  proponerPorVencimiento,
+  type DatosDespacho,
+  type Despacho,
+  type DespachoResumen,
+  type LineaDespacho,
+  type LineaDespachoDatos,
+  type LoteParaDespacho,
+  type LoteParaPropuesta,
+  type PreparacionDespacho,
+  type ProductoParaDespacho,
+} from './despachos.js';

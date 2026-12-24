@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { compararCantidades, restarCantidades, sumarCantidades } from './inventario.js';
+import { despachoResumenSchema } from './despachos.js';
 import { MONEDAS } from './montos.js';
 import { anulacionProformaSchema } from './proformas.js';
 import { UNIDADES } from './unidades.js';
@@ -17,11 +18,12 @@ export function numeroPedido(correlativo: number): string {
   return `PE-${String(correlativo).padStart(8, '0')}`;
 }
 
-export const ESTADOS_PEDIDO = ['por_aprobar', 'aprobado', 'anulado'] as const;
+export const ESTADOS_PEDIDO = ['por_aprobar', 'aprobado', 'despachado', 'anulado'] as const;
 export type EstadoPedido = (typeof ESTADOS_PEDIDO)[number];
 export const ETIQUETAS_ESTADOS_PEDIDO: Readonly<Record<EstadoPedido, string>> = {
   por_aprobar: 'Por aprobar',
   aprobado: 'Aprobado',
+  despachado: 'Despachado',
   anulado: 'Anulado',
 };
 
@@ -83,6 +85,9 @@ export const lineaPedidoSchema = z.object({
    * este pedido). Null en los demás estados.
    */
   disponible: z.string().nullable(),
+  /** Lo que ya salió por despacho de esa línea y lo que falta (sigue reservado). */
+  despachado: z.string(),
+  pendiente: z.string(),
 });
 export type LineaPedido = z.infer<typeof lineaPedidoSchema>;
 
@@ -112,6 +117,7 @@ export const pedidoSchema = z.object({
   creadoEn: z.iso.datetime(),
   aprobacion: z.object({ por: personaSchema, en: z.iso.datetime() }).nullable(),
   anulacion: z.object({ por: personaSchema, en: z.iso.datetime(), motivo: z.string() }).nullable(),
+  despachos: z.array(despachoResumenSchema),
 });
 export type Pedido = z.infer<typeof pedidoSchema>;
 
